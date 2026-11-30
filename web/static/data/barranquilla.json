@@ -16,7 +16,7 @@
   "anio_inicio": 1990,
   "paso_anios": 2
  },
- "actualizado": "2026-11-23T22:18+00:00",
+ "actualizado": "2026-11-30T23:49+00:00",
  "lluvia": [
   {
    "fecha": "1991-01",
@@ -4309,67 +4309,71 @@
  "metrica_anual": [
   {
    "anio": 1990,
-   "valor": 46.258
+   "valor": 35.715
   },
   {
    "anio": 1994,
-   "valor": 54.901
+   "valor": 37.739
   },
   {
    "anio": 1996,
-   "valor": 26.207
+   "valor": 38.806
   },
   {
    "anio": 1998,
-   "valor": 58.529
+   "valor": 39.927
   },
   {
    "anio": 2000,
-   "valor": 54.379
+   "valor": 41.049
+  },
+  {
+   "anio": 2002,
+   "valor": 41.647
   },
   {
    "anio": 2004,
-   "valor": 60.559
+   "valor": 42.245
   },
   {
    "anio": 2006,
-   "valor": 52.449
+   "valor": 42.875
   },
   {
    "anio": 2008,
-   "valor": 79.033
+   "valor": 43.537
   },
   {
    "anio": 2010,
-   "valor": 56.841
+   "valor": 44.199
   },
   {
    "anio": 2012,
-   "valor": 50.671
+   "valor": 44.882
   },
   {
    "anio": 2014,
-   "valor": 69.393
+   "valor": 45.565
   },
   {
    "anio": 2016,
-   "valor": 69.262
+   "valor": 46.236
   },
   {
    "anio": 2018,
-   "valor": 60.393
+   "valor": 46.894
   },
   {
    "anio": 2020,
-   "valor": 67.209
+   "valor": 47.552
   },
   {
    "anio": 2022,
-   "valor": 45.525
+   "valor": 47.822
   },
   {
    "anio": 2024,
-   "valor": 38.663
+   "valor": 48.092
   }
  ]
 }
