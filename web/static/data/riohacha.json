@@ -16,7 +16,7 @@
   "anio_inicio": 1990,
   "paso_anios": 2
  },
- "actualizado": "2026-12-08T01:13+00:00",
+ "actualizado": "2026-12-15T08:07+00:00",
  "lluvia": [
   {
    "fecha": "1991-01",
@@ -4314,6 +4314,72 @@
    "fecha": "2026-10",
    "valor": 29.61,
    "anomalia": 0.75
+  }
+ ],
+ "metrica_anual": [
+  {
+   "anio": 1990,
+   "valor": 2.674
+  },
+  {
+   "anio": 1994,
+   "valor": 3.358
+  },
+  {
+   "anio": 1996,
+   "valor": 3.717
+  },
+  {
+   "anio": 1998,
+   "valor": 4.093
+  },
+  {
+   "anio": 2000,
+   "valor": 4.468
+  },
+  {
+   "anio": 2002,
+   "valor": 4.626
+  },
+  {
+   "anio": 2004,
+   "valor": 4.784
+  },
+  {
+   "anio": 2006,
+   "valor": 4.949
+  },
+  {
+   "anio": 2008,
+   "valor": 5.12
+  },
+  {
+   "anio": 2010,
+   "valor": 5.291
+  },
+  {
+   "anio": 2012,
+   "valor": 5.472
+  },
+  {
+   "anio": 2014,
+   "valor": 5.654
+  },
+  {
+   "anio": 2016,
+   "valor": 5.856
+  },
+  {
+   "anio": 2018,
+   "valor": 6.08
+  },
+  {
+   "anio": 2020,
+   "valor": 6.303
+  },
+  {
+   "anio": 2024,
+   "valor": 6.303
   }
  ]
 }
