@@ -25,16 +25,19 @@ def mapa_caribe(path: Path, ancho: int = 1400) -> Path:
         import requests
         from .ee_init import bbox_geom
         geom = bbox_geom(CARIBE)
-        img = (ee.ImageCollection("MODIS/061/MCD43A4").filterDate("2024-01-01", "2025-01-01")
+        # temporada seca (pocas nubes) y pocas imágenes, para que Earth Engine responda rápido
+        img = (ee.ImageCollection("MODIS/061/MCD43A4").filterDate("2024-01-01", "2024-03-01")
                .select(["Nadir_Reflectance_Band1", "Nadir_Reflectance_Band4", "Nadir_Reflectance_Band3"])
                .median())
         url = img.visualize(min=0, max=3000, gamma=1.3).getThumbURL(
-            {"region": geom, "dimensions": ancho, "format": "png", "crs": "EPSG:4326"})
-        r = requests.get(url, timeout=180)
-        r.raise_for_status()
+            {"region": geom, "dimensions": ancho, "format": "png"})
+        r = requests.get(url, timeout=300)
+        if not r.ok:
+            raise RuntimeError(f"Earth Engine {r.status_code}: {r.text[:300]}")
         path.write_bytes(r.content)
     except Exception as e:  # sin Earth Engine: un mapa sencillo con cuadrícula
-        print(f"::warning title=Mapa base::No se pudo generar con Earth Engine ({type(e).__name__}); uso uno simple")
+        print(f"::warning title=Mapa base::No se pudo generar con Earth Engine ({type(e).__name__}: "
+              f"{str(e)[:300]}); uso uno simple")
         alto = int(ancho * (CARIBE[3] - CARIBE[1]) / (CARIBE[2] - CARIBE[0]))
         im = Image.new("RGB", (ancho, alto), (18, 52, 66))
         d = ImageDraw.Draw(im)
@@ -105,6 +108,29 @@ def escena_cifra(region, frames):
     pct = delta / a["valor"] * 100 if a["valor"] else 0
     unidad = UNITS[region["metrica"]]
     dec = 3 if region["metrica"] == "ndvi" else 1
+
+    if region["metrica"] == "agua" and G.variable(frames):
+        validos = [f for f in frames if f["valor"] is not None]
+        lo = min(validos, key=lambda f: f["valor"])
+        hi = max(validos, key=lambda f: f["valor"])
+
+        def rango(t, dur):
+            im = fondo()
+            d = ImageDraw.Draw(im)
+            texto_centrado(d, 260, f"{G.lugar(region)}: el agua sube y baja", F_MED)
+            p = min(t / 1.6, 1)
+            d.text((W / 2, 520), f"{contador(hi['valor'], p, 0)} km²", font=_font(150, True), fill=ACCENT,
+                   anchor="mm")
+            d.text((W / 2, 640), f"el año con más agua ({hi['anio']})", font=F_SMALL, fill=INK, anchor="mm")
+            d.text((W / 2, 800), f"{contador(lo['valor'], p, 0)} km²", font=_font(110, True), fill=LINE, anchor="mm")
+            d.text((W / 2, 900), f"el año con menos ({lo['anio']})", font=F_SMALL, fill=INK, anchor="mm")
+            upto = int(ease(p) * (len(frames) - 1))
+            _sparkline(d, [f["valor"] for f in frames], upto, (80, 1000, W - 80, 1300), width=8)
+            d.text((80, 1320), str(a["anio"]), font=F_SMALL, fill=MUTED)
+            d.text((W - 80, 1320), str(b["anio"]), font=F_SMALL, fill=MUTED, anchor="ra")
+            marca(d, f"Datos: {SOURCES[region['sensor']]}")
+            return im
+        return rango
 
     def dibujar(t, dur):
         im = fondo()

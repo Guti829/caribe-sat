@@ -73,7 +73,7 @@ def _nombre_siguiente(cfg, actual_id):
     try:
         sig = turnos.siguiente_lugar(cfg, turnos.leer_registro() + [{"tipo": "lugar", "region": actual_id,
                                                                      "fecha": "9999"}])
-        return guion.lugar(sig)
+        return guion.hablado(sig)
     except Exception:
         return None
 
