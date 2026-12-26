@@ -277,7 +277,7 @@ def titular(img: Image.Image, linea1: str, linea2: str, t: float, y=300):
     return img
 
 
-def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505):
+def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505, f_sub=None, c_clave=None):
     """Dos o tres palabras a la vez; la que suena entra con un salto. Números y claves en ámbar."""
     t0 = 0.0
     for fr in narr:
@@ -296,9 +296,10 @@ def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505):
     grupo = 3 if all(len(p) < 9 for p, _, _ in pal) else 2
     ini = (idx // grupo) * grupo
     trozo = pal[ini:ini + grupo]
+    F = f_sub or F_SUB
     d = ImageDraw.Draw(img)
-    esp = d.textlength(" ", font=F_SUB)
-    anchos = [d.textlength(p, font=F_SUB) for p, _, _ in trozo]
+    esp = d.textlength(" ", font=F)
+    anchos = [d.textlength(p, font=F) for p, _, _ in trozo]
     x = (W - sum(anchos) - esp * (len(trozo) - 1)) / 2
     for i, ((p, a, b), an) in enumerate(zip(trozo, anchos)):
         j = ini + i
@@ -306,11 +307,11 @@ def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505):
             break
         limpio = p.strip("¿?¡!.,:;").lower()
         clave = any(ch.isdigit() for ch in p) or limpio in claves
-        color = AMBAR if clave else BLANCO
+        color = (c_clave or AMBAR) if clave else BLANCO
         s = salto((tl - a) / 0.18) if j == idx else 1
         yy = y + (1 - s) * 26
-        d.text((x + 4, yy + 6), p, font=F_SUB, fill=(0, 0, 0, 150), anchor="lm")
-        d.text((x, yy), p, font=F_SUB, fill=color + (255,), anchor="lm")
+        d.text((x + 4, yy + 6), p, font=F, fill=(0, 0, 0, 150), anchor="lm")
+        d.text((x, yy), p, font=F, fill=color + (255,), anchor="lm")
         x += an + esp
     return img
 
@@ -446,7 +447,8 @@ def clic(sr=V.SR) -> np.ndarray:
 
 # ---------------------------------------------------------------- render
 def render(escenas: list[EscenaPlano], out_path: Path, ncfg: dict, voz=None, seccion="curiosidades",
-           volumen_musica=0.22, clics: list[float] | None = None) -> Path:
+           volumen_musica=0.22, clics: list[float] | None = None, cuadro_fn=None, sub_fn=None,
+           con_onda=True) -> Path:
     caracteres = sum(len(f.strip()) for e in escenas for f in e.frases)
     print(f"  Guion: {caracteres} caracteres")
     voz = voz or V.motor(ncfg, caracteres)
@@ -478,10 +480,11 @@ def render(escenas: list[EscenaPlano], out_path: Path, ncfg: dict, voz=None, sec
             n = max(1, int(round(e.dur * FPS)))
             for k in range(n):
                 t = k / FPS
-                img = cuadro(e, t, seccion, t_ini + t)
+                img = (cuadro_fn or cuadro)(e, t, seccion, t_ini + t)
                 if e.narr:
-                    img = subtitulo(img, e.narr, max(0, t - 0.15), e.claves)
-                img = onda(img, vozp, t_ini + t)
+                    img = (sub_fn or subtitulo)(img, e.narr, max(0, t - 0.15), e.claves)
+                if con_onda:
+                    img = onda(img, vozp, t_ini + t)
                 if previo is not None and k < 8:          # paso rápido con desplazamiento
                     a = ease((k + 1) / 9)
                     img = Image.blend(previo, img, a)
