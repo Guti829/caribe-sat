@@ -1,0 +1,25 @@
+# Plantilla de una curiosidad de ciencia y tecnología.
+# Copia este archivo como AAAA-MM-DD-tema.yaml. El proceso publica, en cada turno de curiosidad,
+# la primera aprobada (aprobado: true) que todavía no se haya publicado, en orden de nombre.
+titulo: "Título corto del reel"
+aprobado: false            # cámbialo a true solo cuando hayas leído y aprobado el guion
+publicar_desde: 2027-01-08 # opcional: no sale antes de esta fecha
+descripcion: "Texto de la publicación en una o dos frases, con las palabras que la gente busca."
+pregunta: "¿Pregunta para los comentarios?"
+hashtags: ["#Ciencia", "#Tecnología", "#CaribeColombiano"]   # máximo 5
+fuentes:                   # cada dato del guion tiene que salir de aquí
+  - nombre: "Nombre de la fuente"
+    url: "https://..."
+creditos: "NASA"           # quién hizo las imágenes usadas
+escenas:                   # 3 a 5 escenas; cada una con lo que dice la voz y lo que se ve
+  - voz: "Gancho con la pregunta que la gente está buscando."
+    visual: {tipo: titulo, texto: "¿Sabías que...?"}
+  - voz: "Primer dato, con su cifra."
+    visual: {tipo: cifra, valor: 99, unidad: "minutos", etiqueta: "lo que tarda en dar una vuelta"}
+  - voz: "Segundo dato."
+    visual: {tipo: imagen, url: "https://...", credito: "NASA", leyenda: "Texto corto opcional"}
+  - voz: "Tercer dato."
+    visual: {tipo: lista, items: ["Punto uno", "Punto dos", "Punto tres"]}
+  - voz: "Comparación."
+    visual: {tipo: comparacion, unidad: "km", items: [{etiqueta: "A", valor: 10}, {etiqueta: "B", valor: 25}]}
+cierre_voz: "¿Pregunta final? Cuéntanos en los comentarios."

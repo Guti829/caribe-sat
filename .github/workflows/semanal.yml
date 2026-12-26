@@ -26,12 +26,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-reels.txt
+      - name: Voz para la narración (Piper)
+        uses: actions/cache@v4
+        with: { path: voces, key: piper-voces-v1 }
+      - run: test -f voces/es_MX-claude-high.onnx || python -m piper.download_voices es_MX-claude-high --download-dir voces
       - name: Series + video
+        env:
+          PUBLICAR_POR_TURNOS: ${{ vars.PUBLICAR_POR_TURNOS }}
         run: |
           # sube a YouTube solo cuando ya estén configurados sus secretos
           UP=""; if [ -n "$YT_REFRESH_TOKEN" ]; then UP="--upload"; fi
-          if [ -n "${{ github.event.inputs.reels }}" ]; then
+          if [ "$PUBLICAR_POR_TURNOS" = "si" ] && [ "${{ github.event_name }}" = "schedule" ]; then
+            # con la publicación cada dos días activada, el lunes solo actualiza los datos de la web
+            python -m caribesat.pipeline series
+          elif [ -n "${{ github.event.inputs.reels }}" ]; then
             python -m caribesat.pipeline reels --regiones "${{ github.event.inputs.reels }}"
           elif [ -n "${{ github.event.inputs.region }}" ]; then
             python -m caribesat.pipeline series
@@ -41,7 +50,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: reels, path: "out/**/*.mp4\nout/**/*.txt", retention-days: 30, if-no-files-found: ignore }
+        with: { name: reels, path: "out/**/*.mp4\nout/**/*.txt\nout/**/*.jpg", retention-days: 30, if-no-files-found: ignore }
       - name: Publicar datos en la web
         if: always()
         run: |
