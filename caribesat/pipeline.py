@@ -172,9 +172,15 @@ def construir_clima_mes(cfg) -> dict | None:
             "etiquetas": ["clima", "Caribe", "Colombia", "lluvia"]}
 
 
-def construir_curiosidad(cfg, c) -> dict:
-    from . import curiosidad, guion
-    res = curiosidad.construir(c, OUT_DIR / "curiosidades", cfg["narracion"])
+def construir_curiosidad(cfg, c, estilo=None) -> dict:
+    """estilo: plano o vector (se alternan reel a reel); 'clasico' usa el diseño anterior."""
+    from . import curiosidad, estilos, guion
+    estilo = estilo or c.get("estilo") or cfg.get("reels", {}).get("estilos", ["plano"])[0]
+    if estilo == "clasico":
+        res = curiosidad.construir(c, OUT_DIR / "curiosidades", cfg["narracion"])
+        res["estilo"] = "clasico"
+    else:
+        res = estilos.construir(c, OUT_DIR / "curiosidades", cfg["narracion"], estilo)
     texto = guion.texto_curiosidad(c)
     res["mp4"].with_suffix(".txt").write_text(texto, encoding="utf-8")
     return {**res, "texto": texto, "titulo": f"{c['titulo']} #Shorts",
@@ -200,8 +206,9 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
     if tipo == "curiosidad":
         c = turnos.siguiente_curiosidad(reg)
         if c:
-            pieza = construir_curiosidad(cfg, c)
+            pieza = construir_curiosidad(cfg, c, turnos.siguiente_estilo(cfg, reg))
             entrada["id"] = c["id"]
+            entrada["estilo"] = pieza["estilo"]
         else:
             print("::notice title=Sin curiosidad aprobada::Sale un lugar del catálogo en su lugar.")
             tipo = entrada["tipo"] = "catalogo"
@@ -241,10 +248,10 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
         raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
 
 
-def cmd_curiosidad(cfg, archivo):
+def cmd_curiosidad(cfg, archivo, estilo=None):
     from . import curiosidad
     c = curiosidad.cargar(archivo)
-    pieza = construir_curiosidad(cfg, c)
+    pieza = construir_curiosidad(cfg, c, estilo)
     print(f"  Curiosidad lista: {pieza['mp4']}")
 
 
@@ -266,6 +273,7 @@ def main():
     t.add_argument("--publicar", action="store_true")
     cu = sub.add_parser("curiosidad")
     cu.add_argument("--archivo", required=True)
+    cu.add_argument("--estilo", choices=["plano", "vector", "clasico"])
     ad = sub.add_parser("adivina")
     ad.add_argument("--region", required=True)
     sub.add_parser("clima-mes")
@@ -285,7 +293,7 @@ def main():
 
 def _run(args, cfg):
     if args.cmd == "curiosidad":       # no necesita Earth Engine
-        cmd_curiosidad(cfg, args.archivo)
+        cmd_curiosidad(cfg, args.archivo, args.estilo)
         return
     init_ee()
     if args.cmd == "turno":

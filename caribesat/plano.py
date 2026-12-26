@@ -520,5 +520,5 @@ def render(escenas: list[EscenaPlano], out_path: Path, ncfg: dict, voz=None, sec
         subprocess.run([V._ffmpeg(), "-y", "-loglevel", "error", "-i", str(mudo), "-i", str(wav),
                         "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart",
                         str(out_path)], check=True)
-    print(f"  Reel (estilo plano): {out_path} ({total:.0f} s)")
+    print(f"  Reel: {out_path} ({total:.0f} s)")
     return out_path

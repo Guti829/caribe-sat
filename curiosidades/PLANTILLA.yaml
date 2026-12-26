@@ -11,9 +11,15 @@ fuentes:                   # cada dato del guion tiene que salir de aquí
   - nombre: "Nombre de la fuente"
     url: "https://..."
 creditos: "NASA"           # quién hizo las imágenes usadas
+# Los reels de curiosidades alternan dos estilos (config.yaml -> reels.estilos): "plano", con dibujos
+# técnicos que se trazan solos, y "vector", con ilustración plana. Para fijar uno: estilo: plano
+# Claves opcionales en cada visual:
+#   titular: ["Primera línea", "línea clave"]   la segunda sale en color (verde con verde: true)
+#   dibujo: tierra | satelite | cohete | calendario | reciclar | avion   (calendario usa mes y dia)
+#   pildora: "VUELO 16"   fecha: "21 de diciembre"   lugar: "Starbase, Texas"   (estilo vector)
 escenas:                   # 3 a 5 escenas; cada una con lo que dice la voz y lo que se ve
   - voz: "Gancho con la pregunta que la gente está buscando."
-    visual: {tipo: titulo, texto: "¿Sabías que...?"}
+    visual: {tipo: titulo, texto: "¿Sabías que...?", dibujo: tierra}
   - voz: "Primer dato, con su cifra."
     visual: {tipo: cifra, valor: 99, unidad: "minutos", etiqueta: "lo que tarda en dar una vuelta"}
   - voz: "Segundo dato."

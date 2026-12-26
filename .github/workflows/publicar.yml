@@ -52,6 +52,9 @@ jobs:
       - uses: actions/cache@v4
         with: { path: voces, key: piper-voces-v1 }
       - run: test -f voces/es_AR-daniela-high.onnx || python -m piper.download_voices es_AR-daniela-high --download-dir voces
+      - uses: actions/cache@v4
+        with: { path: caribesat/fuentes, key: fuentes-v1 }
+      - run: python -m caribesat.tipografias
       - name: Reel del turno
         env:
           FECHA: ${{ github.event.inputs.fecha }}

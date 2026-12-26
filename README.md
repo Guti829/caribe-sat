@@ -97,6 +97,13 @@ al lugar, cifra que cuenta, cierre con pregunta). Todo se genera con código, si
 para unos 15 reels al mes. Con el plan gratis el título lleva "Voz: elevenlabs.io".
 Para probar sin voz: `CARIBESAT_VOZ=prueba python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml`.
 
+**Dos estilos que se alternan.** Las curiosidades salen una vez en estilo `plano` (dibujos técnicos
+azules que se trazan solos y luego se colorean, `caribesat/plano.py`) y la siguiente en estilo `vector`
+(ilustración plana con cielo de noche y mar del Caribe, `caribesat/vector.py`); el orden está en
+`config.yaml` → `reels.estilos` y el registro guarda cuál salió. Las letras Nunito y Poppins (licencia
+OFL) las baja `python -m caribesat.tipografias` en cada proceso. Para probar uno:
+`python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml --estilo vector`.
+
 **Curiosidades.** Cada archivo de `curiosidades/` es un reel (ver `PLANTILLA.yaml`). Solo salen los que
 tienen `aprobado: true`. Si en un turno de curiosidad no hay ninguna aprobada, sale un lugar del catálogo.
 

@@ -268,6 +268,11 @@ narracion:
   elevenlabs_plan_gratis: true
   velocidad: 1.0
 
+# Estilos de las curiosidades: se alternan en este orden, uno por reel.
+#   plano: dibujos técnicos azules que se trazan solos; vector: ilustración plana con el mar del Caribe.
+reels:
+  estilos: [plano, vector]
+
 # Un reel cada dos días desde esta fecha (ver caribesat/turnos.py)
 turnos:
   inicio: 2026-12-29
