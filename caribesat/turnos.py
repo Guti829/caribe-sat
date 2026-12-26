@@ -73,9 +73,11 @@ def del_catalogo(cfg, reg, tipo: str) -> dict:
     regs = [r for r in regiones_validas(cfg) if r["id"] in con_reel] or regiones_validas(cfg)
     recientes = {x.get("region") for x in reg[-4:]}
     regs = [r for r in regs if r["id"] not in recientes] or regs
+    # primero las que aún no han salido en Instagram (por ejemplo, las que solo están en YouTube)
+    en_ig = {x.get("region") for x in reg if x.get("instagram")}
     ult = ultimo_uso(reg, {"adivina", "catalogo"})
     orden = {r["id"]: i for i, r in enumerate(regs)}
-    return min(regs, key=lambda r: (ult.get(r["id"], ""), orden[r["id"]]))
+    return min(regs, key=lambda r: (r["id"] in en_ig, ult.get(r["id"], ""), orden[r["id"]]))
 
 
 def siguiente_curiosidad(reg):
