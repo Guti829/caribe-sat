@@ -94,6 +94,9 @@ regiones:
     metrica: urbano
     anio_inicio: 1990
     paso_anios: 2
+    # Sin reel nuevo hasta revisar: el área construida baja de 23,5 km² (1990) a 21,9 km² (2024),
+    # una baja que hay que confirmar antes de publicarla.
+    omitir_video: true
 
   - id: santa_marta
     nombre: Santa Marta
