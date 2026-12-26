@@ -74,6 +74,47 @@ uvicorn web.app:app --reload                            # http://localhost:8000
    y `GEE_SERVICE_ACCOUNT_JSON`. Cada commit del workflow redespliega la web con datos nuevos.
 4. Para lanzar un video a mano: Actions → *Proceso semanal* → *Run workflow* → región.
 
+## 5. Reels narrados y publicación cada dos días
+
+Los reels ahora llevan voz, subtítulos palabra por palabra y escenas animadas (mapa que se acerca
+al lugar, cifra que cuenta, cierre con pregunta). Todo se genera con código, sin videos de terceros.
+
+| Archivo | Qué hace |
+|---|---|
+| `caribesat/voz.py` | Narración con Piper (gratis), ElevenLabs (opcional) o silencio de prueba |
+| `caribesat/guion.py` | Guion de cada región a partir de sus cifras; textos de publicación |
+| `caribesat/animado.py` | Motor de escenas, subtítulos y mezcla de voz con la música original |
+| `caribesat/reel.py` | Reels "Así cambió", "¿Adivinas dónde es?" y "El Caribe este mes" |
+| `caribesat/curiosidad.py` | Reels de curiosidades de ciencia desde `curiosidades/*.yaml` |
+| `caribesat/turnos.py` | Qué toca cada día: un reel cada dos días en un ciclo de 4 turnos |
+| `caribesat/publicar.py` | Aloja el video y lo publica en Instagram y YouTube |
+| `.github/workflows/publicar.yml` | Corre todos los días a las 5 p. m. y publica en días de turno |
+
+**Voz.** En `config.yaml`, `narracion.motor` elige `piper`, `elevenlabs` o `prueba`. Los procesos
+descargan la voz `es_MX-claude-high` de Piper la primera vez y la guardan en caché.
+Para probar sin voz: `CARIBESAT_VOZ=prueba python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml`.
+
+**Curiosidades.** Cada archivo de `curiosidades/` es un reel (ver `PLANTILLA.yaml`). Solo salen los que
+tienen `aprobado: true`. Si en un turno de curiosidad no hay ninguna aprobada, sale un lugar del catálogo.
+
+**Encender la publicación automática.**
+1. Instagram: cuenta profesional (Creador). En developers.facebook.com crea una app con el producto
+   Instagram (inicio de sesión de Instagram), conecta @caribe.sat, da los permisos
+   `instagram_business_basic` e `instagram_business_content_publish` y genera un token de larga duración.
+2. Guarda los secretos `IG_USER_ID` e `IG_ACCESS_TOKEN`. El proceso renueva el token en cada corrida y
+   avisa si Instagram entrega uno nuevo.
+3. Alojamiento: por defecto los videos se suben a una versión pública del repositorio (etiqueta `reels`).
+   Si Instagram no acepta esos enlaces, crea un bucket público de Cloudflare R2 y guarda `R2_ACCOUNT_ID`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` y la variable `R2_PUBLIC_URL`.
+4. YouTube usa los secretos que ya existen. Sin la auditoría de la API, los videos quedan privados.
+5. Crea la variable del repositorio `PUBLICAR_POR_TURNOS` = `si`. Desde ese momento el lunes solo
+   actualiza los datos de la web y el reel sale por turnos.
+6. Opcional: en Settings → Environments → `publicacion`, agrégate como revisor para aprobar cada reel
+   antes de que salga.
+
+Para generar el reel de un turno sin publicarlo: Actions → *Reel cada dos días* → *Run workflow*
+(deja *Publicar* sin marcar) y descarga el artefacto `reel-del-turno`.
+
 ## Agregar una región
 
 Añade un bloque en `config.yaml` con `id`, `nombre`, `tema`, `bbox`, `sensor`

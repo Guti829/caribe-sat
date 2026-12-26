@@ -45,6 +45,8 @@ regiones:
     metrica: agua
     anio_inicio: 2017
     paso_anios: 1
+    # Sin reel nuevo: su video solo alcanzó 2017-2018 por falta de imágenes sin nubes.
+    omitir_video: true
 
   - id: alta_guajira
     nombre: Alta Guajira
@@ -92,6 +94,9 @@ regiones:
     metrica: urbano
     anio_inicio: 1990
     paso_anios: 2
+    # Sin reel nuevo hasta revisar: el área construida baja de 23,5 km² (1990) a 21,9 km² (2024),
+    # una baja que hay que confirmar antes de publicarla.
+    omitir_video: true
 
   - id: santa_marta
     nombre: Santa Marta
@@ -161,6 +166,9 @@ regiones:
     metrica: urbano
     anio_inicio: 1990
     paso_anios: 2
+    # Sin reel hasta revisar: el área construida baja de 1,36 km² (1990) a 0,93 km² (2024),
+    # una baja que hay que confirmar antes de publicarla. Revisa el recuadro y los datos y quita esta línea.
+    omitir_video: true
 
   # ---------- Ríos y humedales de la región Caribe ----------
   # metrica "agua": km² de agua por año (MNDWI); muestra migración de cauces, deltas y ciénagas
@@ -168,6 +176,10 @@ regiones:
     nombre: Bocas de Ceniza, río Magdalena
     grupo: Ríos
     tema: Desembocadura del Magdalena
+    pistas:   # para el reel "¿Adivinas dónde es?"
+      - "Primera pista: aquí el río más importante de Colombia llega al mar."
+      - "Segunda: dos brazos de piedra lo llevan mar adentro."
+      - "Tercera: está a pocos minutos de Barranquilla."
     bbox: [-74.88, 10.95, -74.76, 11.12]
     sensor: landsat
     capa_video: rgb
@@ -236,6 +248,17 @@ regiones:
 clima:
   anio_inicio: 1991
   climatologia: [1991, 2020]   # periodo de referencia para anomalías
+
+# Voz de los reels. motor: piper (gratis, corre en GitHub) | elevenlabs (necesita ELEVENLABS_API_KEY) | prueba
+narracion:
+  activa: true
+  motor: piper
+  voz_piper: es_MX-claude-high
+  velocidad: 1.0
+
+# Un reel cada dos días desde esta fecha (ver caribesat/turnos.py)
+turnos:
+  inicio: 2026-12-29
 
 video:
   fps: 30

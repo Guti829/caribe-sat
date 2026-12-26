@@ -3,6 +3,11 @@
   python -m caribesat.pipeline series                  # series de clima + métricas para la web
   python -m caribesat.pipeline video --region la_mojana [--upload]
   python -m caribesat.pipeline semanal [--upload]      # lo que corre el cron cada semana
+  python -m caribesat.pipeline turno [--publicar] [--fecha 2026-12-29] [--tipo lugar]
+                                                       # reel del día (uno cada dos días)
+  python -m caribesat.pipeline curiosidad --archivo curiosidades/x.yaml   # solo genera el video
+  python -m caribesat.pipeline adivina --region bocas_ceniza
+  python -m caribesat.pipeline clima-mes
 """
 import argparse
 import datetime as dt
@@ -42,23 +47,59 @@ def cmd_series(cfg, only=None):
         _write_json(path, data)
 
 
-def cmd_video(cfg, region_id, upload=False):
-    r = get_region(cfg, region_id)
+def _frames(cfg, r, solo_ultimo=False):
     year = dt.date.today().year - 1   # último año completo
+    if solo_ultimo:
+        r = {**r, "anio_inicio": year}
     print(f"Timelapse: {r['nombre']} ({r['anio_inicio']}-{year})")
     frames = timelapse.build_frames(r, OUT_DIR / r["id"] / "frames", year)
-    if len(frames) < 2:
+    if not frames or (len(frames) < 2 and not solo_ultimo):
         raise SystemExit("No hay suficientes años con imágenes para el video.")
+    if not solo_ultimo:
+        # la métrica anual también alimenta la web
+        path = DATA_DIR / f"{r['id']}.json"
+        data = _read_json(path, {"region": r})
+        data["metrica_anual"] = [{"anio": f["anio"], "valor": f["valor"]} for f in frames]
+        _write_json(path, data)
+    return frames, year
 
-    # la métrica anual también alimenta la web
-    path = DATA_DIR / f"{r['id']}.json"
-    data = _read_json(path, {"region": r})
-    data["metrica_anual"] = [{"anio": f["anio"], "valor": f["valor"]} for f in frames]
-    _write_json(path, data)
 
-    mp4 = video.build_video(r, frames, OUT_DIR / r["id"] / f"{r['id']}_{year}.mp4", cfg["video"])
+def _narrado(cfg) -> bool:
+    return bool(cfg.get("narracion", {}).get("activa"))
+
+
+def _nombre_siguiente(cfg, actual_id):
+    from . import guion, turnos
+    try:
+        sig = turnos.siguiente_lugar(cfg, turnos.leer_registro() + [{"tipo": "lugar", "region": actual_id,
+                                                                     "fecha": "9999"}])
+        return guion.lugar(sig)
+    except Exception:
+        return None
+
+
+def construir_lugar(cfg, r) -> dict:
+    """Arma el reel \"Así cambió\" (narrado si narracion.activa) y su texto."""
+    frames, year = _frames(cfg, r)
+    out = OUT_DIR / r["id"]
+    if _narrado(cfg):
+        from . import reel
+        res = reel.asi_cambio(r, frames, out, cfg["narracion"], siguiente=_nombre_siguiente(cfg, r["id"]))
+        mp4, jpg = res["mp4"], res["jpg"]
+    else:
+        mp4, jpg = video.build_video(r, frames, out / f"{r['id']}_{year}.mp4", cfg["video"]), None
     texto = video.texto_publicacion(r, frames)
-    mp4.with_suffix(".txt").write_text(texto, encoding="utf-8")   # texto listo para Instagram
+    mp4.with_suffix(".txt").write_text(texto, encoding="utf-8")
+    a, b = frames[0]["anio"], frames[-1]["anio"]
+    return {"mp4": mp4, "jpg": jpg, "texto": texto, "frames": frames,
+            "titulo": f"{r['nombre']} desde el espacio: {a}–{b} | {r['tema']} #Shorts",
+            "etiquetas": ["satélite", "Caribe", "Colombia", r["tema"]]}
+
+
+def cmd_video(cfg, region_id, upload=False):
+    r = get_region(cfg, region_id)
+    pieza = construir_lugar(cfg, r)
+    mp4, texto, frames = pieza["mp4"], pieza["texto"], pieza["frames"]
     print(f"  Video: {mp4}")
     if not upload:
         return
@@ -98,6 +139,7 @@ def cmd_semanal(cfg, upload=False):
 
 
 def siguiente_region(cfg) -> str:
+    cfg = {**cfg, "regiones": [r for r in cfg["regiones"] if not r.get("omitir_video")]}
     """Elige la región que lleva más tiempo sin reel (las que nunca han tenido van primero),
     así cada semana sale un lugar distinto y no se repite hasta recorrerlas todas."""
     ultimo = {}
@@ -107,6 +149,96 @@ def siguiente_region(cfg) -> str:
     elegida = min(cfg["regiones"], key=lambda r: (ultimo.get(r["id"], ""), orden[r["id"]]))
     print(f"Región de la semana: {elegida['nombre']} (último reel: {ultimo.get(elegida['id'], 'nunca')})")
     return elegida["id"]
+
+
+# ---------------------------------------------------------------- un reel cada dos días
+def construir_adivina(cfg, r) -> dict:
+    from . import reel
+    frames, _ = _frames(cfg, r, solo_ultimo=True)
+    res = reel.adivina(r, frames, OUT_DIR / r["id"], cfg["narracion"])
+    texto = reel.texto_adivina(r, frames)
+    return {**res, "texto": texto, "titulo": "¿Adivinas dónde es? Imagen de satélite del Caribe #Shorts",
+            "etiquetas": ["satélite", "Caribe", "Colombia", "adivina"]}
+
+
+def construir_clima_mes(cfg) -> dict | None:
+    from . import reel
+    res = reel.caribe_este_mes(cfg, DATA_DIR, OUT_DIR / "clima_mes", cfg["narracion"])
+    if not res:
+        return None
+    return {**res, "titulo": "El Caribe este mes: lluvia y mar frente a lo normal #Shorts",
+            "etiquetas": ["clima", "Caribe", "Colombia", "lluvia"]}
+
+
+def construir_curiosidad(cfg, c) -> dict:
+    from . import curiosidad, guion
+    res = curiosidad.construir(c, OUT_DIR / "curiosidades", cfg["narracion"])
+    texto = guion.texto_curiosidad(c)
+    res["mp4"].with_suffix(".txt").write_text(texto, encoding="utf-8")
+    return {**res, "texto": texto, "titulo": f"{c['titulo']} #Shorts",
+            "etiquetas": ["ciencia", "tecnología", "curiosidades"] + c.get("etiquetas", [])}
+
+
+def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
+    from . import publicar as pub
+    from . import turnos
+    tcfg = cfg.get("turnos", {})
+    hoy = dt.date.fromisoformat(fecha) if fecha else dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).date()
+    inicio = dt.date.fromisoformat(str(tcfg.get("inicio", "2026-12-29")))
+    tipo = tipo or turnos.turno_de(hoy, inicio)
+    if not tipo:
+        print(f"{hoy}: hoy no toca reel (uno cada dos días desde {inicio}).")
+        return
+    reg = turnos.leer_registro()
+    if any(x.get("fecha") == hoy.isoformat() and x.get("instagram") for x in reg) and publicar:
+        print(f"{hoy}: ya se publicó el reel de hoy.")
+        return
+    entrada = {"fecha": hoy.isoformat(), "tipo": tipo}
+    pieza = None
+    if tipo == "curiosidad":
+        c = turnos.siguiente_curiosidad(reg)
+        if c:
+            pieza = construir_curiosidad(cfg, c)
+            entrada["id"] = c["id"]
+        else:
+            print("::notice title=Sin curiosidad aprobada::Sale un lugar del catálogo en su lugar.")
+            tipo = entrada["tipo"] = "catalogo"
+    if tipo == "clima_mes":
+        pieza = construir_clima_mes(cfg)
+        if pieza:
+            entrada["region"] = pieza["region"]
+        else:
+            tipo = entrada["tipo"] = "catalogo"
+    if tipo == "adivina":
+        r = turnos.del_catalogo(cfg, reg, "adivina")
+        pieza = construir_adivina(cfg, r)
+        entrada["region"] = r["id"]
+    if tipo in ("lugar", "catalogo"):
+        r = turnos.siguiente_lugar(cfg, reg) if tipo == "lugar" else turnos.del_catalogo(cfg, reg, "catalogo")
+        pieza = construir_lugar(cfg, r)
+        entrada["region"] = r["id"]
+    print(f"{hoy}: turno {tipo} -> {pieza['mp4']}")
+    if not publicar:
+        print("  Solo se generó el video (sin --publicar).")
+        return
+    res = pub.publicar(pieza, cfg["video"].get("privacidad", "public"))
+    entrada.update(res)
+    reg.append(entrada)
+    turnos.guardar_registro(reg)
+    if tipo in ("lugar", "catalogo") and res.get("youtube"):
+        vids = _read_json(DATA_DIR / "videos.json", [])
+        vids.insert(0, {"id": res["youtube"]["id"], "region": entrada["region"], "titulo": pieza["titulo"],
+                        "fecha": hoy.isoformat()})
+        _write_json(DATA_DIR / "videos.json", vids[:200])
+    if not res.get("instagram") and not res.get("youtube"):
+        raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
+
+
+def cmd_curiosidad(cfg, archivo):
+    from . import curiosidad
+    c = curiosidad.cargar(archivo)
+    pieza = construir_curiosidad(cfg, c)
+    print(f"  Curiosidad lista: {pieza['mp4']}")
 
 
 def main():
@@ -121,6 +253,15 @@ def main():
     rr.add_argument("--regiones", required=True, help="ids separados por coma")
     w = sub.add_parser("semanal")
     w.add_argument("--upload", action="store_true")
+    t = sub.add_parser("turno")
+    t.add_argument("--fecha", help="AAAA-MM-DD (por defecto, hoy en Colombia)")
+    t.add_argument("--tipo", choices=["lugar", "curiosidad", "adivina", "clima_mes", "catalogo"])
+    t.add_argument("--publicar", action="store_true")
+    cu = sub.add_parser("curiosidad")
+    cu.add_argument("--archivo", required=True)
+    ad = sub.add_parser("adivina")
+    ad.add_argument("--region", required=True)
+    sub.add_parser("clima-mes")
     args = p.parse_args()
 
     cfg = load_config()
@@ -136,8 +277,17 @@ def main():
 
 
 def _run(args, cfg):
+    if args.cmd == "curiosidad":       # no necesita Earth Engine
+        cmd_curiosidad(cfg, args.archivo)
+        return
     init_ee()
-    if args.cmd == "series":
+    if args.cmd == "turno":
+        cmd_turno(cfg, args.fecha, args.tipo, args.publicar)
+    elif args.cmd == "adivina":
+        print(construir_adivina(cfg, get_region(cfg, args.region))["mp4"])
+    elif args.cmd == "clima-mes":
+        print((construir_clima_mes(cfg) or {}).get("mp4", "Sin datos de lluvia suficientes"))
+    elif args.cmd == "series":
         cmd_series(cfg, args.region)
     elif args.cmd == "video":
         cmd_video(cfg, args.region, args.upload)

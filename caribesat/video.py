@@ -176,14 +176,15 @@ def escena_cierre(region, frames):
         y += 76
     delta, pct = _cambio(frames)
     if delta is not None:
-        d.text((60, y + 50), f"{delta:+,.2f}", font=_font(160, True), fill=ACCENT)
-        d.text((60, y + 240), f"{UNITS[region['metrica']]} ({pct:+.1f} %)", font=F_SUB, fill=INK)
+        es = lambda s: s.replace(",", "§").replace(".", ",").replace("§", ".")   # formato colombiano
+        d.text((60, y + 50), es(f"{delta:+,.2f}"), font=_font(160, True), fill=ACCENT)
+        d.text((60, y + 240), f"{UNITS[region['metrica']]} ({es(f'{pct:+.1f}')} %)", font=F_SUB, fill=INK)
     _sparkline(d, [f["valor"] for f in frames], len(frames) - 1, (60, 1020, W - 60, 1260), width=8)
     d.rounded_rectangle([60, 1380, W - 60, 1560], radius=26, outline=ACCENT, width=4)
     d.text((W // 2, 1440), "¿Reconoces tu barrio?", font=F_TAG, fill=INK, anchor="mm")
     d.text((W // 2, 1510), "Cuéntanos en los comentarios", font=F_SUB, fill=MUTED, anchor="mm")
     d.text((W // 2, 1680), f"Síguenos en {CUENTA}", font=F_TAG, fill=ACCENT, anchor="mm")
-    d.text((W // 2, 1750), "Un lugar nuevo del Caribe cada semana", font=F_SUB, fill=MUTED, anchor="mm")
+    d.text((W // 2, 1750), "El Caribe y la ciencia, cada dos días", font=F_SUB, fill=MUTED, anchor="mm")
     return im
 
 
@@ -308,7 +309,7 @@ def texto_publicacion(region, frames) -> str:
              "#CambioClimático" if region["metrica"] != "urbano" else "#CrecimientoUrbano"), "#CaribeColombiano"]
     return (f"{region['tema']} en {lugar} visto desde satélite, de {a} a {b}.{cifra}\n\n"
             f"¿Reconoces tu barrio? Cuéntanos en los comentarios y compártelo con alguien de {lugar}.\n\n"
-            f"Mapa interactivo: caribesat.onrender.com\n"
+            f"Mapa interactivo: caribesat.onrender.com (enlace en el perfil)\n"
             f"Datos: {SOURCES[region['sensor']]}"
             + (", superficie construida GHSL de la Comisión Europea (JRC)" if region["metrica"] == "urbano" else "")
             + ", procesados en Google Earth Engine.\n\n"
