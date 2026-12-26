@@ -249,11 +249,17 @@ clima:
   anio_inicio: 1991
   climatologia: [1991, 2020]   # periodo de referencia para anomalías
 
-# Voz de los reels. motor: piper (gratis, corre en GitHub) | elevenlabs (necesita ELEVENLABS_API_KEY) | prueba
+# Voz de los reels. motor: auto (ElevenLabs si existe el secreto ELEVENLABS_API_KEY; si no, Piper)
+#                         | piper | elevenlabs | prueba
+# La voz de ElevenLabs se elige con el secreto o variable ELEVENLABS_VOICE_ID (o voz_elevenlabs aquí).
 narracion:
   activa: true
-  motor: piper
+  motor: auto
   voz_piper: es_MX-claude-high
+  modelo_elevenlabs: eleven_multilingual_v2
+  # Con el plan gratis de ElevenLabs hay que poner "elevenlabs.io" en el título y no se puede monetizar.
+  # Pásalo a false cuando tengas un plan de pago.
+  elevenlabs_plan_gratis: true
   velocidad: 1.0
 
 # Un reel cada dos días desde esta fecha (ver caribesat/turnos.py)

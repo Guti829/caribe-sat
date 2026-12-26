@@ -111,9 +111,25 @@ class _Prueba:
 MOTORES = {"piper": _Piper, "elevenlabs": _ElevenLabs, "prueba": _Prueba}
 
 
+def nombre_motor(cfg: dict) -> str:
+    """auto = ElevenLabs si hay ELEVENLABS_API_KEY; si no, Piper."""
+    nombre = os.environ.get("CARIBESAT_VOZ") or cfg.get("motor", "auto")
+    if nombre == "auto":
+        nombre = "elevenlabs" if os.environ.get("ELEVENLABS_API_KEY") else "piper"
+    return nombre
+
+
 def motor(cfg: dict):
-    nombre = os.environ.get("CARIBESAT_VOZ") or cfg.get("motor", "piper")
+    nombre = nombre_motor(cfg)
+    print(f"  Voz: {nombre}")
     return MOTORES[nombre](cfg)
+
+
+def credito(cfg: dict) -> str:
+    """El plan gratis de ElevenLabs exige poner elevenlabs.io en el título de lo que se publica."""
+    if nombre_motor(cfg) == "elevenlabs" and cfg.get("elevenlabs_plan_gratis"):
+        return " | Voz: elevenlabs.io"
+    return ""
 
 
 # ---------------------------------------------------------------- tiempos
