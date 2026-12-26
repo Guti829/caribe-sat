@@ -32,7 +32,7 @@ jobs:
       - name: Voz para la narración (Piper)
         uses: actions/cache@v4
         with: { path: voces, key: piper-voces-v1 }
-      - run: test -f voces/es_MX-claude-high.onnx || python -m piper.download_voices es_MX-claude-high --download-dir voces
+      - run: test -f voces/es_AR-daniela-high.onnx || python -m piper.download_voices es_AR-daniela-high --download-dir voces
       - name: Series + video
         env:
           PUBLICAR_POR_TURNOS: ${{ vars.PUBLICAR_POR_TURNOS }}

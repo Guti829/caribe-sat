@@ -51,7 +51,7 @@ jobs:
       - run: pip install -r requirements-reels.txt
       - uses: actions/cache@v4
         with: { path: voces, key: piper-voces-v1 }
-      - run: test -f voces/es_MX-claude-high.onnx || python -m piper.download_voices es_MX-claude-high --download-dir voces
+      - run: test -f voces/es_AR-daniela-high.onnx || python -m piper.download_voices es_AR-daniela-high --download-dir voces
       - name: Reel del turno
         env:
           FECHA: ${{ github.event.inputs.fecha }}

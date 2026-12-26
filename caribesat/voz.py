@@ -1,9 +1,14 @@
 """Narración: convierte frases en audio WAV (mono, 44,1 kHz) con tiempos por palabra.
 
 Motores (config.yaml -> narracion.motor):
-  piper       voz abierta y gratuita; corre dentro de GitHub Actions sin cuentas.
+  auto        ElevenLabs si hay clave y quedan caracteres en el mes; si no, Piper.
+  piper       voz abierta y gratuita (es_AR-daniela-high); corre en GitHub Actions sin cuentas.
   elevenlabs  voz más natural; necesita ELEVENLABS_API_KEY (el plan gratis exige dar crédito).
   prueba      silencio con la duración estimada de cada frase (para probar sin voz).
+
+Con "auto", antes de narrar se pregunta a ElevenLabs cuántos caracteres quedan en el mes.
+Si el guion no cabe, o ElevenLabs falla a mitad del reel, todo el reel se narra con Piper,
+para que no cambie la voz a mitad del video.
 
 Los tiempos por palabra se reparten según la longitud de cada palabra dentro de la frase,
 suficiente para subtítulos palabra por palabra.
@@ -59,7 +64,7 @@ class _Piper:
             from piper_tts import PiperVoice
         except ImportError:
             from piper import PiperVoice
-        modelo = Path(os.environ.get("PIPER_VOICES_DIR", "voces")) / f"{cfg.get('voz_piper', 'es_MX-claude-high')}.onnx"
+        modelo = Path(os.environ.get("PIPER_VOICES_DIR", "voces")) / f"{cfg.get('voz_piper', 'es_AR-daniela-high')}.onnx"
         if not modelo.exists():
             raise FileNotFoundError(f"No está la voz de Piper en {modelo}. "
                                     f"Descárgala con: python -m piper.download_voices {modelo.stem} --download-dir {modelo.parent}")
@@ -109,25 +114,58 @@ class _Prueba:
 
 
 MOTORES = {"piper": _Piper, "elevenlabs": _ElevenLabs, "prueba": _Prueba}
+usado = None          # motor con el que se narró el último reel (para el crédito)
 
 
-def nombre_motor(cfg: dict) -> str:
-    """auto = ElevenLabs si hay ELEVENLABS_API_KEY; si no, Piper."""
+def caracteres_restantes() -> int | None:
+    """Caracteres que le quedan este mes a la cuenta de ElevenLabs (None si no se pudo saber)."""
+    import requests
+    try:
+        r = requests.get("https://api.elevenlabs.io/v1/user/subscription",
+                         headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]}, timeout=30)
+        r.raise_for_status()
+        d = r.json()
+        return int(d["character_limit"]) - int(d["character_count"])
+    except Exception as e:
+        print(f"  No pude consultar el cupo de ElevenLabs: {str(e)[:200]}")
+        return None
+
+
+def nombre_motor(cfg: dict, caracteres: int | None = None) -> str:
+    """auto = ElevenLabs si hay ELEVENLABS_API_KEY y el guion cabe en el cupo del mes; si no, Piper."""
     nombre = os.environ.get("CARIBESAT_VOZ") or cfg.get("motor", "auto")
-    if nombre == "auto":
-        nombre = "elevenlabs" if os.environ.get("ELEVENLABS_API_KEY") else "piper"
-    return nombre
+    if nombre != "auto":
+        return nombre
+    if not os.environ.get("ELEVENLABS_API_KEY"):
+        return "piper"
+    if caracteres is None:
+        return "elevenlabs"
+    tope = int(cfg.get("max_caracteres_reel", 650))
+    if caracteres > tope:
+        print(f"::warning title=Guion largo::{caracteres} caracteres (tope {tope}); se narra con Piper. "
+              f"Acorta el guion para usar ElevenLabs.")
+        return "piper"
+    quedan = caracteres_restantes()
+    reserva = int(cfg.get("reserva_elevenlabs", 0))
+    if quedan is None or quedan - reserva < caracteres:
+        print(f"  ElevenLabs: quedan {quedan} caracteres y el guion usa {caracteres}; se narra con Piper.")
+        return "piper"
+    print(f"  ElevenLabs: quedan {quedan} caracteres; el guion usa {caracteres}.")
+    return "elevenlabs"
 
 
-def motor(cfg: dict):
-    nombre = nombre_motor(cfg)
+def motor(cfg: dict, caracteres: int | None = None):
+    global usado
+    nombre = nombre_motor(cfg, caracteres)
     print(f"  Voz: {nombre}")
+    usado = nombre
     return MOTORES[nombre](cfg)
 
 
 def credito(cfg: dict) -> str:
-    """El plan gratis de ElevenLabs exige poner elevenlabs.io en el título de lo que se publica."""
-    if nombre_motor(cfg) == "elevenlabs" and cfg.get("elevenlabs_plan_gratis"):
+    """El plan gratis de ElevenLabs exige poner elevenlabs.io en el título de lo que se publica.
+    Solo se pone si este reel de verdad se narró con ElevenLabs."""
+    if usado == "elevenlabs" and cfg.get("elevenlabs_plan_gratis"):
         return " | Voz: elevenlabs.io"
     return ""
 

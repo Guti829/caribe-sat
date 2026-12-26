@@ -254,10 +254,16 @@ clima:
 # La voz de ElevenLabs se elige con el secreto o variable ELEVENLABS_VOICE_ID (o voz_elevenlabs aquí).
 narracion:
   activa: true
+  # auto: ElevenLabs si hay clave y quedan caracteres en el mes; si no, Piper con voz_piper.
   motor: auto
-  voz_piper: es_MX-claude-high
+  voz_piper: es_AR-daniela-high
   modelo_elevenlabs: eleven_multilingual_v2
-  # Con el plan gratis de ElevenLabs hay que poner "elevenlabs.io" en el título y no se puede monetizar.
+  # Plan gratis de ElevenLabs: 10.000 caracteres al mes (se reinicia el 15). Un reel cada dos días
+  # son unos 15 al mes, así que cada guion debe quedar por debajo de 650 caracteres.
+  # Si un guion pasa el tope, o no quedan caracteres, ese reel se narra con Piper.
+  max_caracteres_reel: 650
+  reserva_elevenlabs: 0
+  # Con el plan gratis hay que poner "elevenlabs.io" en el título y no se puede monetizar.
   # Pásalo a false cuando tengas un plan de pago.
   elevenlabs_plan_gratis: true
   velocidad: 1.0
