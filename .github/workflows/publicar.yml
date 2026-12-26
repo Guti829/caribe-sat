@@ -42,6 +42,7 @@ jobs:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID || vars.ELEVENLABS_VOICE_ID }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +51,7 @@ jobs:
       - run: pip install -r requirements-reels.txt
       - uses: actions/cache@v4
         with: { path: voces, key: piper-voces-v1 }
-      - run: test -f voces/es_MX-claude-high.onnx || python -m piper.download_voices es_MX-claude-high --download-dir voces
+      - run: test -f voces/es_AR-daniela-high.onnx || python -m piper.download_voices es_AR-daniela-high --download-dir voces
       - name: Reel del turno
         env:
           FECHA: ${{ github.event.inputs.fecha }}
@@ -70,6 +71,6 @@ jobs:
         run: |
           git config user.name "caribesat-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add publicaciones web/static/data/videos.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "Reel publicado $(date +%F)"
-          git pull --rebase && git push
+          git add publicaciones web/static/data 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "Reel del turno $(date +%F)"
+          git pull --rebase --autostash && git push

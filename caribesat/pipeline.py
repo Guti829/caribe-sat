@@ -73,7 +73,7 @@ def _nombre_siguiente(cfg, actual_id):
     try:
         sig = turnos.siguiente_lugar(cfg, turnos.leer_registro() + [{"tipo": "lugar", "region": actual_id,
                                                                      "fecha": "9999"}])
-        return guion.lugar(sig)
+        return guion.hablado(sig)
     except Exception:
         return None
 
@@ -105,8 +105,10 @@ def cmd_video(cfg, region_id, upload=False):
         return
     from .youtube import upload_short
     a, b = frames[0]["anio"], frames[-1]["anio"]
-    title = f"{r['nombre']} desde el espacio: {a}–{b} | {r['tema']} #Shorts"
-    desc = texto + "\n#Shorts"
+    from . import voz as V
+    cred = V.credito(cfg.get("narracion", {})) if _narrado(cfg) else ""
+    title = f"{r['nombre']} desde el espacio: {a}–{b} | {r['tema']}{cred} #Shorts"
+    desc = texto + ("\n\nVoz: elevenlabs.io" if cred else "") + "\n#Shorts"
     try:
         vid = upload_short(mp4, title, desc, ["satélite", "Caribe", "Colombia", r["tema"]],
                            cfg["video"].get("privacidad", "public"))
@@ -221,6 +223,11 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
     if not publicar:
         print("  Solo se generó el video (sin --publicar).")
         return
+    from . import voz as V
+    cred = V.credito(cfg.get("narracion", {}))
+    if cred:
+        pieza["titulo"] = pieza["titulo"].replace(" #Shorts", cred + " #Shorts")
+        pieza["texto"] = pieza["texto"] + "\n\nVoz: elevenlabs.io"
     res = pub.publicar(pieza, cfg["video"].get("privacidad", "public"))
     entrada.update(res)
     reg.append(entrada)

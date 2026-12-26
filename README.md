@@ -90,8 +90,11 @@ al lugar, cifra que cuenta, cierre con pregunta). Todo se genera con código, si
 | `caribesat/publicar.py` | Aloja el video y lo publica en Instagram y YouTube |
 | `.github/workflows/publicar.yml` | Corre todos los días a las 5 p. m. y publica en días de turno |
 
-**Voz.** En `config.yaml`, `narracion.motor` elige `piper`, `elevenlabs` o `prueba`. Los procesos
-descargan la voz `es_MX-claude-high` de Piper la primera vez y la guardan en caché.
+**Voz.** En `config.yaml`, `narracion.motor: auto` narra con ElevenLabs cuando existe el secreto
+`ELEVENLABS_API_KEY` y al mes le quedan caracteres para el guion completo; si no, usa Piper con la voz
+`es_AR-daniela-high`, que los procesos descargan la primera vez y guardan en caché. Un guion de más de
+`max_caracteres_reel` (650) también va con Piper, para que los 10.000 caracteres del plan gratis alcancen
+para unos 15 reels al mes. Con el plan gratis el título lleva "Voz: elevenlabs.io".
 Para probar sin voz: `CARIBESAT_VOZ=prueba python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml`.
 
 **Curiosidades.** Cada archivo de `curiosidades/` es un reel (ver `PLANTILLA.yaml`). Solo salen los que

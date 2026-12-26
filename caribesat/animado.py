@@ -95,9 +95,21 @@ def _ffmpeg():
 
 def render(escenas: list[Escena], out_path: Path, ncfg: dict, voz=None, volumen_musica: float = 0.16) -> Path:
     """Narra, dibuja y une audio y video. Devuelve la ruta del mp4."""
-    voz = voz or V.motor(ncfg)
+    caracteres = sum(len(f.strip()) for e in escenas for f in e.frases)
+    print(f"  Guion: {caracteres} caracteres")
+    voz = voz or V.motor(ncfg, caracteres)
+    try:
+        for e in escenas:
+            e.narr = V.narrar(e.frases, voz) if e.frases else []
+    except Exception as err:
+        if V.usado != "elevenlabs":
+            raise
+        print(f"::warning title=ElevenLabs falló::{str(err)[:300]} Se narra el reel completo con Piper.")
+        voz = V.MOTORES["piper"](ncfg)
+        V.usado = "piper"
+        for e in escenas:
+            e.narr = V.narrar(e.frases, voz) if e.frases else []
     for e in escenas:
-        e.narr = V.narrar(e.frases, voz) if e.frases else []
         e.dur = max(e.min_dur, sum(f["dur"] for f in e.narr))
     total = sum(e.dur for e in escenas)
     out_path.parent.mkdir(parents=True, exist_ok=True)
