@@ -130,7 +130,9 @@ def texto_curiosidad(c: dict) -> str:
     fuentes = "\n".join(f"• {f['nombre']}: {f['url']}" for f in c.get("fuentes", []))
     creditos = c.get("creditos", "")
     tags = " ".join(c.get("hashtags", [])[:5])
-    return (f"{c['descripcion']}\n\n{c.get('pregunta', '')}\n\n"
+    gancho = f"{c['gancho']}\n" if c.get("gancho") else ""
+    serie = f"{c['serie']} #{c['episodio']}\n" if c.get("serie") and c.get("episodio") else ""
+    return (f"{gancho}{serie}{c['descripcion']}\n\n{c.get('pregunta', '')}\n\n"
             + (f"Fuentes:\n{fuentes}\n" if fuentes else "")
             + (f"Imágenes: {creditos}\n" if creditos else "")
             + f"\n{tags}").strip()

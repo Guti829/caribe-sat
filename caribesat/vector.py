@@ -300,7 +300,7 @@ def cuadro(e: EscenaPlano, t: float, seccion: str, t_global: float = 0.0) -> Ima
 
 
 def subtitulo(img, narr, t, claves, y=1520):
-    return P.subtitulo(img, narr, t, claves, y=y, f_sub=F_SUB, c_clave=VERDE)
+    return P.subtitulo(img, narr, t, claves, y=y, f_sub=F_SUB, c_clave=VERDE, recuadro=(30, 150, 96))
 
 
 def pildora_lado(img, texto, x, y, t):

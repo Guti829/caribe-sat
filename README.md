@@ -103,6 +103,10 @@ azules que se trazan solos y luego se colorean, `caribesat/plano.py`) y la sigui
 `config.yaml` → `reels.estilos` y el registro guarda cuál salió. Las letras Nunito y Poppins (licencia
 OFL) las baja `python -m caribesat.tipografias` en cada proceso. Para probar uno:
 `python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml --estilo vector`.
+Cada curiosidad puede llevar `serie` (etiqueta con número de episodio automático), `gancho` (la pregunta o
+"esto es lo que pasa cuando…" que abre el reel), `sorpresa` (un dato sorpresa antes del cierre) y escenas
+`corte` (pieza abierta con capas, flechas y etiquetas) y `medida` (número con su línea de medida). Las
+palabras clave de los subtítulos salen sobre un recuadro de color.
 
 **Curiosidades.** Cada archivo de `curiosidades/` es un reel (ver `PLANTILLA.yaml`). Solo salen los que
 tienen `aprobado: true`. Si en un turno de curiosidad no hay ninguna aprobada, sale un lugar del catálogo.

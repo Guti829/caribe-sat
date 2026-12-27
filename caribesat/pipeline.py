@@ -176,6 +176,9 @@ def construir_curiosidad(cfg, c, estilo=None) -> dict:
     """estilo: plano o vector (se alternan reel a reel); 'clasico' usa el diseño anterior."""
     from . import curiosidad, estilos, guion
     estilo = estilo or c.get("estilo") or cfg.get("reels", {}).get("estilos", ["plano"])[0]
+    if c.get("serie") and not c.get("episodio"):
+        from . import turnos
+        c["episodio"] = turnos.siguiente_episodio(c["serie"], turnos.leer_registro())
     if estilo == "clasico":
         res = curiosidad.construir(c, OUT_DIR / "curiosidades", cfg["narracion"])
         res["estilo"] = "clasico"
@@ -183,7 +186,7 @@ def construir_curiosidad(cfg, c, estilo=None) -> dict:
         res = estilos.construir(c, OUT_DIR / "curiosidades", cfg["narracion"], estilo)
     texto = guion.texto_curiosidad(c)
     res["mp4"].with_suffix(".txt").write_text(texto, encoding="utf-8")
-    return {**res, "texto": texto, "titulo": f"{c['titulo']} #Shorts",
+    return {**res, "texto": texto, "titulo": f"{c.get('gancho') or c['titulo']} #Shorts",
             "etiquetas": ["ciencia", "tecnología", "curiosidades"] + c.get("etiquetas", [])}
 
 
@@ -209,6 +212,8 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
             pieza = construir_curiosidad(cfg, c, turnos.siguiente_estilo(cfg, reg))
             entrada["id"] = c["id"]
             entrada["estilo"] = pieza["estilo"]
+            if c.get("serie"):
+                entrada["serie"], entrada["episodio"] = c["serie"], c["episodio"]
         else:
             print("::notice title=Sin curiosidad aprobada::Sale un lugar del catálogo en su lugar.")
             tipo = entrada["tipo"] = "catalogo"

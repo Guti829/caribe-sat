@@ -89,6 +89,11 @@ def siguiente_estilo(cfg, reg) -> str:
     return estilos[(estilos.index(usados[-1]) + 1) % len(estilos)]
 
 
+def siguiente_episodio(serie: str, reg) -> int:
+    """Número del próximo episodio de una serie, según lo ya publicado."""
+    return 1 + sum(1 for x in reg if x.get("serie") == serie)
+
+
 def siguiente_curiosidad(reg):
     from .curiosidad import cola
     hechas = {x.get("id") for x in reg if x.get("tipo") == "curiosidad"}

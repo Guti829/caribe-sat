@@ -277,7 +277,11 @@ def titular(img: Image.Image, linea1: str, linea2: str, t: float, y=300):
     return img
 
 
-def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505, f_sub=None, c_clave=None):
+RECUADRO = (36, 104, 230)
+
+
+def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505, f_sub=None, c_clave=None,
+              recuadro=RECUADRO):
     """Dos o tres palabras a la vez; la que suena entra con un salto. Números y claves en ámbar."""
     t0 = 0.0
     for fr in narr:
@@ -300,6 +304,7 @@ def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505, f_sub
     d = ImageDraw.Draw(img)
     esp = d.textlength(" ", font=F)
     anchos = [d.textlength(p, font=F) for p, _, _ in trozo]
+    esp = esp * 1.35
     x = (W - sum(anchos) - esp * (len(trozo) - 1)) / 2
     for i, ((p, a, b), an) in enumerate(zip(trozo, anchos)):
         j = ini + i
@@ -307,11 +312,16 @@ def subtitulo(img: Image.Image, narr: list, t: float, claves: set, y=1505, f_sub
             break
         limpio = p.strip("¿?¡!.,:;").lower()
         clave = any(ch.isdigit() for ch in p) or limpio in claves
-        color = (c_clave or AMBAR) if clave else BLANCO
         s = salto((tl - a) / 0.18) if j == idx else 1
         yy = y + (1 - s) * 26
-        d.text((x + 4, yy + 6), p, font=F, fill=(0, 0, 0, 150), anchor="lm")
-        d.text((x, yy), p, font=F, fill=color + (255,), anchor="lm")
+        if clave and recuadro:
+            ab = d.textbbox((x, yy), p, font=F, anchor="lm")
+            d.rounded_rectangle([ab[0] - 14, ab[1] - 10, ab[2] + 14, ab[3] + 12], radius=14, fill=recuadro + (255,))
+            d.text((x, yy), p, font=F, fill=BLANCO + (255,), anchor="lm")
+        else:
+            color = (c_clave or AMBAR) if clave else BLANCO
+            d.text((x + 4, yy + 6), p, font=F, fill=(0, 0, 0, 150), anchor="lm")
+            d.text((x, yy), p, font=F, fill=color + (255,), anchor="lm")
         x += an + esp
     return img
 
