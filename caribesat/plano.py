@@ -462,8 +462,18 @@ def render(escenas: list[EscenaPlano], out_path: Path, ncfg: dict, voz=None, sec
     caracteres = sum(len(f.strip()) for e in escenas for f in e.frases)
     print(f"  Guion: {caracteres} caracteres")
     voz = voz or V.motor(ncfg, caracteres)
+    try:
+        for e in escenas:
+            e.narr = V.narrar(e.frases, voz, ncfg) if e.frases else []
+    except Exception as err:
+        if V.usado != "elevenlabs":
+            raise
+        print(f"::warning title=ElevenLabs falló::{str(err)[:300]} Se narra el reel completo con Piper.")
+        voz = V.MOTORES["piper"](ncfg)
+        V.usado = "piper"
+        for e in escenas:
+            e.narr = V.narrar(e.frases, voz, ncfg) if e.frases else []
     for e in escenas:
-        e.narr = V.narrar(e.frases, voz) if e.frases else []
         e.dur = max(e.min_dur, sum(f["dur"] for f in e.narr) + 0.35)
     total = sum(e.dur for e in escenas)
 

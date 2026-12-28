@@ -12,15 +12,22 @@ Tipos de escena: titulo, cifra, lista, comparacion, imagen, y dos nuevos:
   corte    una pieza abierta por la mitad, con capas (de abajo hacia arriba), flechas y etiquetas
            {tipo: corte, capas: [{nombre: "Concreto"}, {nombre: "Acero"}], flechas: dentro|fuera|arriba, agua: true}
   medida   número grande con su línea de medida  {tipo: medida, valor: 9, unidad: "m", etiqueta: "de punta a punta"}
+  recorrido  la idea contada como un camino con paradas numeradas que un punto recorre
+           {tipo: recorrido, paradas: ["El satélite", "La antena", "El servidor", "Tu celular"]}
+Otras claves por escena:
+  paso: "Captura"   tarjeta "2/4 Captura" que se llena paso a paso (el total son las escenas con paso)
+  mascota: {expresion: feliz|sorprendida|pensando|guino, lado: derecha|izquierda, dice: "¿Y si…?"}
 Claves del reel completo: serie ("Caribe por dentro", con número de episodio automático o fijo en
 episodio), gancho (la pregunta o la frase "esto es lo que pasa cuando…" que abre el reel y el texto
-de la publicación) y sorpresa (un dato sorpresa que sale justo antes del cierre, con su propia escena).
+de la publicación), sorpresa (un dato sorpresa que sale justo antes del cierre, con su propia escena)
+y mascota: true (el personaje de CaribeSat se sorprende con el dato sorpresa y se despide en el cierre).
 """
 import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from . import extras as X
 from . import plano as P
 from . import vector as V
 from .plano import Dibujo, EscenaPlano, W, H, ease, salto
@@ -322,7 +329,10 @@ def _plano_escena(e, c, claves):
         def extra(img, t, dur, v=v, hay=bool(dib)):
             _medida(img, v, t, dur, "plano", hay)
             return img
-    elif not dib:
+    elif tipo == "recorrido":
+        def extra(img, t, dur, v=v):
+            return X.recorrido(img, v["paradas"], t, dur, "plano")
+    elif not dib and not v.get("mascota"):
         dib = _p_dibujo({"dibujo": "satelite"})
     return EscenaPlano([e["voz"]], dib, l1, l2, extra, claves=claves, min_dur=float(e.get("min_dur", 2.5)))
 
@@ -498,7 +508,9 @@ def _vector_escena(e, c, claves):
         extras.append(lambda img, t, dur, v=v: _corte(img, v, t, dur, "vector"))
     elif tipo == "medida":
         extras.append(lambda img, t, dur, v=v, hay=bool(dib): _medida(img, v, t, dur, "vector", hay))
-    elif not dib:
+    elif tipo == "recorrido":
+        extras.append(lambda img, t, dur, v=v: X.recorrido(img, v["paradas"], t, dur, "vector"))
+    elif not dib and not v.get("mascota"):
         dib = _v_dibujo({"dibujo": "satelite"})
 
     def extra(img, t, dur, extras=extras):
@@ -519,7 +531,8 @@ def _vector_cierre(c, claves):
             if p > 0:
                 d.text((540, 820 + i * 90 + (1 - p) * 30), ln, font=V.F_TIT, fill=V.BLANCO + (255,), anchor="mm")
         if t > dur * 0.45:
-            V.reciclar(img, 540, 1180, 70, t)
+            if not c.get("mascota"):
+                V.reciclar(img, 540, 1180, 70, t)
             a = int(255 * min(1, (t - dur * 0.45) / 0.4))
             d.text((540, 1330), "Síguenos en @caribe.sat", font=V.F_TXT, fill=V.AMBAR + (a,), anchor="mm")
             d.text((540, 1390), "Ciencia y el Caribe, cada dos días", font=V.F_LUGAR, fill=V.TENUE + (a,), anchor="mm")
@@ -594,11 +607,33 @@ def construir(c: dict, out_dir: Path, ncfg: dict, estilo: str = "plano", voz=Non
         escenas.append(_vector_cierre(c, claves))
         kw = {"cuadro_fn": V.cuadro, "sub_fn": V.subtitulo, "con_onda": False}
         cuadro = V.cuadro
-    for esc in escenas:
+    # contador de pasos, mascota y serie, encima de lo que ya dibuja cada escena
+    pasos = [i for i, e in enumerate(c["escenas"]) if e["visual"].get("paso")]
+    extras_de = {}
+    for i, e in enumerate(c["escenas"]):
+        v = e["visual"]
+        if v.get("paso"):
+            extras_de.setdefault(i, []).append(
+                lambda img, t, dur, n=pasos.index(i) + 1, nom=v["paso"]: X.contador(
+                    img, n, len(pasos), nom, t, estilo, y=520 if estilo == "plano" else 560))
+        if v.get("mascota"):
+            m = v["mascota"] if isinstance(v["mascota"], dict) else {}
+            extras_de.setdefault(i, []).append(lambda img, t, dur, m=m: X.escena_mascota(img, m, t, dur, estilo))
+    if c.get("mascota"):
+        n = len(c["escenas"])
+        if c.get("sorpresa"):
+            extras_de.setdefault(n, []).append(lambda img, t, dur: X.escena_mascota(
+                img, {"expresion": "sorprendida", "lado": "izquierda", "tamano": 0.8}, t, dur, estilo, y=1330))
+        cierre = ({"x": 800, "tamano": 0.65}, 1165) if estilo == "plano" else ({"x": 540, "tamano": 0.8}, 1150)
+        extras_de.setdefault(len(escenas) - 1, []).append(lambda img, t, dur: X.escena_mascota(
+            img, {"expresion": "feliz", "saluda": True, **cierre[0]}, t, dur, estilo, y=cierre[1]))
+    for i, esc in enumerate(escenas):
         previo = esc.extra
 
-        def con_serie(img, t, dur, previo=previo):
+        def con_serie(img, t, dur, previo=previo, mas=tuple(extras_de.get(i, ()))):
             img = previo(img, t, dur) if previo else img
+            for f in mas:
+                img = f(img, t, dur) or img
             _serie(img, c, estilo)
             return img
         esc.extra = con_serie

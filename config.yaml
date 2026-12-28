@@ -267,6 +267,10 @@ narracion:
   # Pásalo a false cuando tengas un plan de pago.
   elevenlabs_plan_gratis: true
   velocidad: 1.0
+  # Subtítulos palabra a palabra: Whisper escucha la voz ya narrada y toma el tiempo de cada palabra.
+  # Usa "proporcional" para repartir los tiempos según el largo de las palabras (sin Whisper).
+  subtitulos: whisper
+  whisper_modelo: base
 
 # Estilos de las curiosidades: se alternan en este orden, uno por reel.
 #   plano: dibujos técnicos azules que se trazan solos; vector: ilustración plana con el mar del Caribe.
