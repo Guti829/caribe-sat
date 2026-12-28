@@ -4,6 +4,11 @@
   "nombre": "Bocas de Ceniza, río Magdalena",
   "grupo": "Ríos",
   "tema": "Desembocadura del Magdalena",
+  "pistas": [
+   "Primera pista: aquí el río más importante de Colombia llega al mar.",
+   "Segunda: dos brazos de piedra lo llevan mar adentro.",
+   "Tercera: está a pocos minutos de Barranquilla."
+  ],
   "bbox": [
    -74.88,
    10.95,
@@ -16,7 +21,7 @@
   "anio_inicio": 1990,
   "paso_anios": 2
  },
- "actualizado": "2026-12-21T20:00+00:00",
+ "actualizado": "2026-12-28T21:16+00:00",
  "lluvia": [
   {
    "fecha": "1991-01",

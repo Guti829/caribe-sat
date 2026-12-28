@@ -14,9 +14,10 @@
   "capa_video": "rgb",
   "metrica": "urbano",
   "anio_inicio": 1990,
-  "paso_anios": 2
+  "paso_anios": 2,
+  "omitir_video": true
  },
- "actualizado": "2026-12-21T20:00+00:00",
+ "actualizado": "2026-12-28T21:16+00:00",
  "lluvia": [],
  "sst": [
   {
