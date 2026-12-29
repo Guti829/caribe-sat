@@ -253,7 +253,7 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
         raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
 
 
-def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080):
+def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1):
     """Baja las imágenes de satélite reales de una región para usarlas en una curiosidad:
     out/cuadros/<region>/rgb_<año>.png (compuesto anual Landsat o Sentinel-2 en color real) y
     ghsl_<año>.png (lo construido según el GHSL, en naranja y transparente, épocas de 5 años)."""
@@ -268,7 +268,8 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080):
     out.mkdir(parents=True, exist_ok=True)
 
     def bajar(img, nombre):
-        url = img.getThumbURL({"region": geom, "dimensions": ancho, "format": "png"})
+        # misma proyección para todas, así las capas quedan alineadas (el GHSL viene en Mollweide)
+        url = img.getThumbURL({"region": geom, "dimensions": ancho, "format": "png", "crs": "EPSG:3857"})
         resp = requests.get(url, timeout=180)
         if not resp.ok:
             raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
@@ -276,7 +277,10 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080):
         print(f"  {nombre}")
 
     for anio in [int(a) for a in anios.split(",") if a.strip()]:
-        comp, n = imagery.annual_composite(geom, anio, r["sensor"])
+        # tres años alrededor del año pedido, para tapar los huecos de nubes de los satélites viejos
+        ini, fin = f"{anio - ventana}-01-01", f"{anio + ventana + 1}-01-01"
+        col_ = imagery.sentinel2(geom, ini, fin) if r["sensor"] == "sentinel2" else imagery.landsat(geom, ini, fin)
+        comp, n = col_.median().clip(geom), col_.size()
         if n.getInfo() == 0:
             print(f"  {anio}: sin escenas")
             continue
