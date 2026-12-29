@@ -253,6 +253,41 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
         raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
 
 
+def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080):
+    """Baja las imágenes de satélite reales de una región para usarlas en una curiosidad:
+    out/cuadros/<region>/rgb_<año>.png (compuesto anual Landsat o Sentinel-2 en color real) y
+    ghsl_<año>.png (lo construido según el GHSL, en naranja y transparente, épocas de 5 años)."""
+    import io
+    import ee
+    import requests
+    from PIL import Image
+    from . import imagery
+    r = get_region(cfg, region_id)
+    geom = bbox_geom(r["bbox"])
+    out = OUT_DIR / "cuadros" / r["id"]
+    out.mkdir(parents=True, exist_ok=True)
+
+    def bajar(img, nombre):
+        url = img.getThumbURL({"region": geom, "dimensions": ancho, "format": "png"})
+        resp = requests.get(url, timeout=180)
+        if not resp.ok:
+            raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
+        Image.open(io.BytesIO(resp.content)).save(out / nombre)
+        print(f"  {nombre}")
+
+    for anio in [int(a) for a in anios.split(",") if a.strip()]:
+        comp, n = imagery.annual_composite(geom, anio, r["sensor"])
+        if n.getInfo() == 0:
+            print(f"  {anio}: sin escenas")
+            continue
+        bajar(imagery.visualized(comp, "rgb"), f"rgb_{anio}.png")
+    col = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").select("built_surface")
+    for anio in range(1975, 2021, 5):
+        img = col.filterDate(f"{anio}-01-01", f"{anio + 1}-01-01").first()
+        built = img.gt(1500).selfMask().clip(geom)        # celdas de 100 m con más del 15 % construido
+        bajar(built.visualize(palette=["ff8c32"], opacity=1), f"ghsl_{anio}.png")
+
+
 def cmd_curiosidad(cfg, archivo, estilo=None):
     from . import curiosidad
     c = curiosidad.cargar(archivo)
@@ -282,6 +317,9 @@ def main():
     ad = sub.add_parser("adivina")
     ad.add_argument("--region", required=True)
     sub.add_parser("clima-mes")
+    cd = sub.add_parser("cuadros", help="imágenes reales de una región para una curiosidad")
+    cd.add_argument("--region", required=True)
+    cd.add_argument("--anios", default="1990,1995,2000,2005,2010,2015,2020,2024")
     args = p.parse_args()
 
     cfg = load_config()
@@ -309,6 +347,8 @@ def _run(args, cfg):
         print((construir_clima_mes(cfg) or {}).get("mp4", "Sin datos de lluvia suficientes"))
     elif args.cmd == "series":
         cmd_series(cfg, args.region)
+    elif args.cmd == "cuadros":
+        cmd_cuadros(cfg, args.region, args.anios)
     elif args.cmd == "video":
         cmd_video(cfg, args.region, args.upload)
     elif args.cmd == "reels":
