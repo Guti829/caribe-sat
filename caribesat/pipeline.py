@@ -269,12 +269,17 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1)
 
     def bajar(img, nombre):
         # misma proyección para todas, así las capas quedan alineadas (el GHSL viene en Mollweide)
-        url = img.getThumbURL({"region": geom, "dimensions": ancho, "format": "png", "crs": "EPSG:3857"})
-        resp = requests.get(url, timeout=180)
-        if not resp.ok:
-            raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
-        Image.open(io.BytesIO(resp.content)).save(out / nombre)
-        print(f"  {nombre}")
+        for intento in (1, 2):
+            try:
+                url = img.getThumbURL({"region": geom, "dimensions": ancho, "format": "png", "crs": "EPSG:3857"})
+                resp = requests.get(url, timeout=300)
+                if not resp.ok:
+                    raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
+                Image.open(io.BytesIO(resp.content)).save(out / nombre)
+                print(f"  {nombre}")
+                return
+            except Exception as e:      # una imagen que falla no tumba las demás
+                print(f"::warning title={nombre} (intento {intento})::{type(e).__name__}: {str(e)[:200]}")
 
     for anio in [int(a) for a in anios.split(",") if a.strip()]:
         # tres años alrededor del año pedido, para tapar los huecos de nubes de los satélites viejos

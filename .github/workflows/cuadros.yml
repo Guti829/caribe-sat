@@ -38,15 +38,16 @@ jobs:
           if [ -z "$REGION" ]; then REGION="${RAMA#imagenes/}"; fi
           python -m caribesat.pipeline cuadros --region "$REGION" ${ANIOS:+--anios "$ANIOS"}
       - uses: actions/upload-artifact@v4
-        with: { name: cuadros, path: out/cuadros, retention-days: 14 }
+        if: always()
+        with: { name: cuadros, path: out/cuadros, retention-days: 14, if-no-files-found: ignore }
       # En una rama imagenes/<region>, las imágenes también se guardan en esa misma rama (nunca en main),
       # para bajarlas con git. Borra la rama cuando ya no la necesites.
       - name: Guardar en la rama imagenes/
-        if: startsWith(github.ref_name, 'imagenes/')
+        if: always() && startsWith(github.ref_name, 'imagenes/')
         run: |
           git config user.name "caribesat-bot"
           git config user.email "bot@users.noreply.github.com"
-          mkdir -p cuadros && cp -r out/cuadros/* cuadros/
+          mkdir -p cuadros && cp -r out/cuadros/* cuadros/ 2>/dev/null || true
           git add cuadros
           git diff --cached --quiet || git commit -m "Imágenes de ${GITHUB_REF_NAME#imagenes/}"
           git push
