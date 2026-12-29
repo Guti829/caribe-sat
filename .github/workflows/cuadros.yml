@@ -1,7 +1,8 @@
 name: Imágenes reales para una curiosidad
 # Baja las imágenes de satélite de una región (color real por año y lo construido según el GHSL)
 # y las deja como artefacto para armar una curiosidad. No publica nada ni cambia el repositorio.
-# Se corre a mano, o al subir una rama con nombre imagenes/<region>, por ejemplo imagenes/riohacha.
+# Se corre a mano, o al subir una rama con nombre imagenes/<region>, por ejemplo imagenes/riohacha;
+# en ese caso las imágenes quedan guardadas en esa rama, en cuadros/<region>/.
 on:
   workflow_dispatch:
     inputs:
@@ -15,7 +16,7 @@ on:
   push:
     branches: ["imagenes/**"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   cuadros:
     runs-on: ubuntu-latest
@@ -38,3 +39,14 @@ jobs:
           python -m caribesat.pipeline cuadros --region "$REGION" ${ANIOS:+--anios "$ANIOS"}
       - uses: actions/upload-artifact@v4
         with: { name: cuadros, path: out/cuadros, retention-days: 14 }
+      # En una rama imagenes/<region>, las imágenes también se guardan en esa misma rama (nunca en main),
+      # para bajarlas con git. Borra la rama cuando ya no la necesites.
+      - name: Guardar en la rama imagenes/
+        if: startsWith(github.ref_name, 'imagenes/')
+        run: |
+          git config user.name "caribesat-bot"
+          git config user.email "bot@users.noreply.github.com"
+          mkdir -p cuadros && cp -r out/cuadros/* cuadros/
+          git add cuadros
+          git diff --cached --quiet || git commit -m "Imágenes de ${GITHUB_REF_NAME#imagenes/}"
+          git push

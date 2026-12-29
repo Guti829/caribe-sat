@@ -379,3 +379,103 @@ def crecimiento(img: Image.Image, v: dict, t: float, dur: float, estilo: str, y0
     d.text((x1 + 4, ya + 5), txt, font=fv, fill=(0, 0, 0, 120), anchor="rm")
     d.text((x1, ya), txt, font=fv, fill=AMARILLO + (255,), anchor="rm")
     return img
+
+
+# ================================================================ mapa real animado
+_FOTOS = {}
+
+
+def _foto(ruta: str, ancho: int, alto: int) -> Image.Image:
+    """Imagen recortada al tamaño del panel (cubre todo el panel, sin deformar)."""
+    clave = (ruta, ancho, alto)
+    if clave not in _FOTOS:
+        im = Image.open(ruta).convert("RGBA")
+        esc = max(ancho / im.width, alto / im.height)
+        im = im.resize((int(im.width * esc + 1), int(im.height * esc + 1)), Image.LANCZOS)
+        x, y = (im.width - ancho) // 2, (im.height - alto) // 2
+        _FOTOS[clave] = im.crop((x, y, x + ancho, y + alto))
+    return _FOTOS[clave]
+
+
+def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, y0=600, y1=1330):
+    """Imágenes de satélite reales de un lugar, animadas.
+    modo "deslizar": la imagen del primer año y la del último, con una línea que barre de izquierda a
+    derecha y descubre el último año encima del primero.
+    modo "pasar": los años se suceden con fundido y lo construido (GHSL) se enciende en naranja.
+    v: {fotos: {1990: ruta, 2020: ruta, ...}, construido: {1990: ruta, ...}, credito: "Landsat · NASA/USGS"}"""
+    x0, x1 = 110, 970
+    ancho, alto = x1 - x0, y1 - y0
+    fotos = sorted((int(a), r) for a, r in v["fotos"].items())
+    entra = ease(min(1, t / 0.5))
+    if entra <= 0 or not fotos:
+        return img
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0 + 9, y0 + 18, x1 + 9, y1 + 18], radius=36, fill=(0, 0, 0, 70))
+    mascara = Image.new("L", (ancho, alto), 0)
+    ImageDraw.Draw(mascara).rounded_rectangle([0, 0, ancho, alto], radius=36, fill=255)
+    zoom = 1 + 0.06 * (t / max(dur, 0.1))                      # acercamiento lento
+    def foto(ruta):
+        f = _foto(ruta, int(ancho * zoom), int(alto * zoom))
+        dx, dy = (f.width - ancho) // 2, (f.height - alto) // 2
+        return f.crop((dx, dy, dx + ancho, dy + alto))
+    fa = _f(estilo, 84)
+    fx = _f(estilo, 30, "SemiBold")
+    ya = y0 - 70
+    if v.get("modo", "deslizar") == "deslizar":
+        (a0, r0), (a1, r1) = fotos[0], fotos[-1]
+        capa = foto(r0).copy()
+        p = ease(min(1, max(0, (t - 0.7) / max(0.6, dur * 0.6))))
+        corte = int(ancho * p)
+        if corte > 0:
+            capa.paste(foto(r1).crop((0, 0, corte, alto)), (0, 0))
+        cd = ImageDraw.Draw(capa)
+        if 0 < corte < ancho:
+            cd.line([(corte, 0), (corte, alto)], fill=(255, 255, 255, 255), width=6)
+            cd.ellipse([corte - 26, alto / 2 - 26, corte + 26, alto / 2 + 26], fill=(255, 255, 255, 255))
+            cd.polygon([(corte - 14, alto / 2), (corte - 4, alto / 2 - 10), (corte - 4, alto / 2 + 10)], fill=(40, 40, 40, 255))
+            cd.polygon([(corte + 14, alto / 2), (corte + 4, alto / 2 - 10), (corte + 4, alto / 2 + 10)], fill=(40, 40, 40, 255))
+        for txt, x, anc, ver in ((str(a1), 24, "la", corte > 150), (str(a0), ancho - 24, "ra", corte < ancho - 150)):
+            if ver:
+                bb = cd.textbbox((x, 22), txt, font=_f(estilo, 44), anchor=anc)
+                cd.rounded_rectangle([bb[0] - 14, bb[1] - 8, bb[2] + 14, bb[3] + 10], radius=14, fill=(10, 16, 36, 200))
+                cd.text((x, 22), txt, font=_f(estilo, 44), fill=CLARO + (255,), anchor=anc)
+        titulo_izq, titulo_der = f"{a0} → {a1}", ""
+    else:
+        n = len(fotos)
+        p = min(0.999, max(0, (t - 0.4) / max(0.5, dur * 0.8))) * (n - 1)
+        i = int(p)
+        mezcla = ease(min(1, (p - i) * 2.2))
+        capa = foto(fotos[i][1]).copy()
+        if i + 1 < n and mezcla > 0:
+            capa = Image.blend(capa, foto(fotos[i + 1][1]), mezcla)
+        anio_vis = fotos[i + 1][0] if (i + 1 < n and mezcla > 0.5) else fotos[i][0]
+        cons = sorted((int(a), r) for a, r in (v.get("construido") or {}).items())
+        cons = [c for c in cons if c[0] <= anio_vis]
+        if cons and v.get("mostrar_construido", True):
+            ov = foto(cons[-1][1])
+            pulso = 0.55 + 0.2 * math.sin(t * 4)
+            a = ov.getchannel("A").point(lambda x: int(x * pulso))
+            ov = ov.copy()
+            ov.putalpha(a)
+            capa.alpha_composite(ov)
+        titulo_izq, titulo_der = str(anio_vis), v.get("leyenda", "")
+    cd = ImageDraw.Draw(capa)
+    cred = v.get("credito", "")
+    if cred:
+        bb = cd.textbbox((ancho - 18, alto - 18), cred, font=fx, anchor="rd")
+        cd.rounded_rectangle([bb[0] - 10, bb[1] - 6, bb[2] + 10, bb[3] + 6], radius=10, fill=(0, 0, 0, 140))
+        cd.text((ancho - 18, alto - 18), cred, font=fx, fill=(255, 255, 255, 230), anchor="rd")
+    capa.putalpha(Image.eval(Image.composite(capa.getchannel("A"), mascara, mascara), lambda a: int(a * entra)))
+    img.alpha_composite(capa, (x0, int(y0 + (1 - entra) * 40)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=36, outline=(255, 255, 255, 110), width=3)
+    if titulo_izq:
+        d.text((x0 + 6, ya + 5), titulo_izq, font=fa if len(titulo_izq) <= 4 else _f(estilo, 64), fill=(0, 0, 0, 120), anchor="lm")
+        d.text((x0, ya), titulo_izq, font=fa if len(titulo_izq) <= 4 else _f(estilo, 64), fill=CLARO + (255,), anchor="lm")
+    if titulo_der:
+        fl = _f(estilo, 40)
+        bb = d.textbbox((x1, ya), titulo_der, font=fl, anchor="rm")
+        d.rounded_rectangle([bb[0] - 54, bb[1] - 10, bb[2] + 12, bb[3] + 10], radius=16, fill=(10, 16, 36, 210))
+        d.rounded_rectangle([bb[0] - 42, ya - 12, bb[0] - 18, ya + 12], radius=4, fill=(255, 140, 50, 255))
+        d.text((x1, ya), titulo_der, font=fl, fill=CLARO + (255,), anchor="rm")
+    return img
