@@ -14,6 +14,9 @@ Tipos de escena: titulo, cifra, lista, comparacion, imagen, y dos nuevos:
   medida   número grande con su línea de medida  {tipo: medida, valor: 9, unidad: "m", etiqueta: "de punta a punta"}
   recorrido  la idea contada como un camino con paradas numeradas que un punto recorre
            {tipo: recorrido, paradas: ["El satélite", "La antena", "El servidor", "Tu celular"]}
+  crecimiento  mapa ilustrado de una ciudad costera que se llena año a año según una serie
+           {tipo: crecimiento, serie: [{anio: 1990, valor: 2.7}, ...], unidad: "km²", rio: true,
+            etiqueta_mar: "Mar Caribe", etiqueta_rio: "Río Ranchería", nota: "Ilustración con datos del GHSL"}
 Otras claves por escena:
   paso: "Captura"   tarjeta "2/4 Captura" que se llena paso a paso (el total son las escenas con paso)
   mascota: {expresion: feliz|sorprendida|pensando|guino, lado: derecha|izquierda, dice: "¿Y si…?"}
@@ -332,6 +335,9 @@ def _plano_escena(e, c, claves):
     elif tipo == "recorrido":
         def extra(img, t, dur, v=v):
             return X.recorrido(img, v["paradas"], t, dur, "plano")
+    elif tipo == "crecimiento":
+        def extra(img, t, dur, v=v):
+            return X.crecimiento(img, v, t, dur, "plano")
     elif not dib and not v.get("mascota"):
         dib = _p_dibujo({"dibujo": "satelite"})
     return EscenaPlano([e["voz"]], dib, l1, l2, extra, claves=claves, min_dur=float(e.get("min_dur", 2.5)))
@@ -470,7 +476,10 @@ def _vector_escena(e, c, claves):
         items = v["items"][:4]
         mx = max(float(i["valor"]) for i in items) or 1
 
-        def ex(img, t, dur, items=items, mx=mx):
+        destacada = next((k for k, it in enumerate(items) if it.get("destacar")), len(items) - 1)
+
+        def ex(img, t, dur, items=items, mx=mx, destacada=destacada, v=v):
+            from .guion import num
             d = ImageDraw.Draw(img)
             n = len(items)
             ancho = 760 / n
@@ -478,10 +487,15 @@ def _vector_escena(e, c, claves):
             for k, it in enumerate(items):
                 x = 160 + k * ancho + ancho * 0.12
                 h = 620 * float(it["valor"]) / mx * p
-                col = (V.AMBAR, (250, 240, 200)) if k == n - 1 else ((70, 120, 220), (150, 190, 250))
+                col = (V.AMBAR, (250, 240, 200)) if k == destacada else ((70, 120, 220), (150, 190, 250))
                 if h > 4:
                     V.metal(img, [(x, 1380 - h), (x + ancho * 0.76, 1380 - h), (x + ancho * 0.76, 1380), (x, 1380)],
                             col[0], col[1], 0.4)
+                    valor = float(it["valor"]) * p
+                    dec = 0 if float(it["valor"]) == int(float(it["valor"])) else 1
+                    txt = f"{'+' if v.get('signo') else ''}{num(valor, dec)}{v.get('sufijo', '')}"
+                    d.text((x + ancho * 0.38, 1380 - h - 18), txt, font=V.F_PILL,
+                           fill=(V.AMBAR if k == destacada else V.BLANCO) + (255,), anchor="mb")
                 d.text((x + ancho * 0.38, 1410), it["etiqueta"], font=V.F_MARCA, fill=V.BLANCO + (255,), anchor="ma")
         extras.append(ex)
     elif tipo == "imagen":
@@ -510,6 +524,8 @@ def _vector_escena(e, c, claves):
         extras.append(lambda img, t, dur, v=v, hay=bool(dib): _medida(img, v, t, dur, "vector", hay))
     elif tipo == "recorrido":
         extras.append(lambda img, t, dur, v=v: X.recorrido(img, v["paradas"], t, dur, "vector"))
+    elif tipo == "crecimiento":
+        extras.append(lambda img, t, dur, v=v: X.crecimiento(img, v, t, dur, "vector"))
     elif not dib and not v.get("mascota"):
         dib = _v_dibujo({"dibujo": "satelite"})
 
@@ -567,7 +583,7 @@ def _sorpresa(c, claves, estilo):
                             fill=(250, 210, 70, 255))
         if p > 0.7:
             d.text((540, 600), "DATO SORPRESA", font=fp, fill=(30, 26, 10, 255), anchor="mm")
-        lineas = _partir(d, c["sorpresa"], F, 820)[:4]
+        lineas = _partir(d, c["sorpresa"], F, 820)[:5]
         alto = 80 * len(lineas) + 70
         d.rounded_rectangle([90, 980 - alto / 2, 990, 980 + alto / 2], radius=36, fill=(10, 16, 36, 225),
                             outline=(250, 210, 70, 255), width=3)

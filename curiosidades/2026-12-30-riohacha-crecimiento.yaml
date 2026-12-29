@@ -1,0 +1,58 @@
+# Curiosidad: cómo creció Riohacha de 1990 a 2020, con datos del GHSL que CaribeSat ya usa en la web.
+titulo: "Así creció Riohacha"
+gancho: "¿Cuánto creció Riohacha en 30 años?"
+sorpresa: "Estos datos salen de un mapa de todo lo construido en el planeta, hecho con imágenes de Landsat y Sentinel-2."
+sorpresa_voz: "Y un dato sorpresa: estos datos salen de un mapa de todo lo construido en la Tierra, hecho con imágenes de los satélites Landsat y Sentinel-2."
+estilo: vector
+aprobado: false
+descripcion: "Riohacha más que duplicó su zona construida entre 1990 y 2020: de 2,7 a 6,3 km² en el recuadro que mira CaribeSat. Es la que más creció de las siete ciudades del Caribe que hemos mostrado."
+pregunta: "¿Tu barrio ya existía en 1990?"
+hashtags: ["#Riohacha", "#LaGuajira", "#CaribeColombiano", "#Satélites", "#Ciencia"]
+fuentes:
+  - nombre: "JRC GHSL P2023A, superficie construida 1975-2030 (Google Earth Engine)"
+    url: "https://developers.google.com/earth-engine/datasets/catalog/JRC_GHSL_P2023A_GHS_BUILT_S"
+  - nombre: "CaribeSat, datos de Riohacha (km² construidos por año)"
+    url: "https://caribesat.onrender.com"
+creditos: "Datos: JRC GHSL. Mapa ilustrado por CaribeSat."
+# Cifras de cada ciudad entre 1990 y 2020, en el recuadro de CaribeSat (web/static/data/*.json):
+# Riohacha +136 %, Santa Marta +101 %, Valledupar +87 %, Montería +77 %, Sincelejo +69 %,
+# Barranquilla +33 %, Cartagena +32 %.
+escenas:
+  - voz: "¿Cuánto creció Riohacha en treinta años? Los satélites la vigilan desde 1990."
+    visual: {tipo: titulo, texto: "¿Cuánto creció Riohacha en 30 años?", dibujo: satelite}
+  - voz: "En 1990, lo construido ocupaba unos 2,7 kilómetros cuadrados, pegado al mar. Luego la ciudad se fue extendiendo tierra adentro."
+    visual:
+      tipo: crecimiento
+      titular: ["Riohacha", "vista desde arriba"]
+      unidad: "km²"
+      etiqueta_mar: "Mar Caribe"
+      etiqueta_rio: "Río Ranchería"
+      nota: "Ilustración con datos del GHSL"
+      lleno: 0.5
+      serie:
+      - {anio: 1990, valor: 2.674}
+      - {anio: 1994, valor: 3.358}
+      - {anio: 1996, valor: 3.717}
+      - {anio: 1998, valor: 4.093}
+      - {anio: 2000, valor: 4.468}
+      - {anio: 2002, valor: 4.626}
+      - {anio: 2004, valor: 4.784}
+      - {anio: 2006, valor: 4.949}
+      - {anio: 2008, valor: 5.12}
+      - {anio: 2010, valor: 5.291}
+      - {anio: 2012, valor: 5.472}
+      - {anio: 2014, valor: 5.654}
+      - {anio: 2016, valor: 5.856}
+      - {anio: 2018, valor: 6.08}
+      - {anio: 2020, valor: 6.303}
+  - voz: "Para 2020 ya eran 6,3 kilómetros cuadrados. Más del doble."
+    visual: {tipo: medida, valor: 6.3, unidad: "km²", etiqueta: "construidos en 2020", titular: ["Más del", "doble"]}
+  - voz: "Creció un 136 por ciento, más que Santa Marta, Valledupar o Montería."
+    visual:
+      tipo: comparacion
+      unidad: "%"
+      signo: true
+      sufijo: " %"
+      titular: ["Cuánto creció", "cada ciudad"]
+      items: [{etiqueta: "Riohacha", valor: 136, destacar: true}, {etiqueta: "Santa Marta", valor: 101}, {etiqueta: "Valledupar", valor: 87}, {etiqueta: "Montería", valor: 77}]
+cierre_voz: "¿Tu barrio ya existía en 1990? Cuéntanos en los comentarios."

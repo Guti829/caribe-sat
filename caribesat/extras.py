@@ -260,3 +260,122 @@ def escena_mascota(img: Image.Image, m: dict, t: float, dur: float, estilo: str,
         gx = 540 if lado == "derecha" else 540
         globo(img, m["dice"], gx + (60 if lado == "derecha" else -60), y - 250, t - 0.35, estilo, cola_x=x)
     return img
+
+
+# ================================================================ ciudad que crece
+def _valor_en(serie: list, anio: float) -> float:
+    pts = sorted((float(p["anio"]), float(p["valor"])) for p in serie)
+    if anio <= pts[0][0]:
+        return pts[0][1]
+    for (a, va), (b, vb) in zip(pts, pts[1:]):
+        if a <= anio <= b:
+            return va + (vb - va) * (anio - a) / (b - a)
+    return pts[-1][1]
+
+
+_CELDAS = {}
+
+
+def _celdas(x0, y0, x1, y1, costa, rio, paso, cx, semilla=7):
+    """Celdas de tierra ordenadas desde el centro histórico (junto al mar) hacia afuera, con algo de azar
+    para que el borde se vea natural. Se calculan una vez por tamaño de panel."""
+    clave = (x0, y0, x1, y1, paso, cx)
+    if clave in _CELDAS:
+        return _CELDAS[clave]
+    import random
+    rnd = random.Random(semilla)
+    out = []
+    for gx in range(int(x0) + paso, int(x1) - paso, paso):
+        yc = costa(gx)
+        for gy in range(int(yc) + paso, int(y1) - paso, paso):
+            if rio and min(math.dist((gx, gy), p) for p in rio) < paso * 1.6:
+                continue
+            dx, dy = gx - cx, gy - yc
+            dist = math.hypot(dx * 0.95, dy * 1.05)
+            # bordes irregulares: barrios que salen por las vías y manchas sueltas
+            ang = math.atan2(dy, dx)
+            brazos = 1 - 0.22 * math.cos(3 * ang + 0.7) - 0.12 * math.cos(5 * ang + 2.1)
+            ruido = 0.85 + 0.3 * rnd.random()
+            out.append((dist * brazos * ruido, gx, gy))
+    out.sort()
+    _CELDAS[clave] = out
+    return out
+
+
+def crecimiento(img: Image.Image, v: dict, t: float, dur: float, estilo: str, y0=600, y1=1330):
+    """Mapa ilustrado de una ciudad costera vista desde arriba: el mar arriba, un río opcional y las manzanas
+    que se van llenando año a año según la serie (por ejemplo km² construidos del GHSL). Arriba, el año
+    y el valor cuentan a la par. No es una foto: lleva la nota "Ilustración con datos de …"."""
+    from .guion import num
+    serie = v["serie"]
+    desde = float(v.get("desde", min(p["anio"] for p in serie)))
+    hasta = float(v.get("hasta", max(p["anio"] for p in serie)))
+    vmax = max(_valor_en(serie, a) for a in (desde, hasta))
+    x0, x1 = 110, 970
+    d = ImageDraw.Draw(img)
+    entra = ease(min(1, t / 0.5))
+    if entra <= 0:
+        return img
+    p = ease(min(1, max(0, (t - 0.6) / max(0.5, dur * 0.72))))
+    anio = desde + (hasta - desde) * p
+    valor = _valor_en(serie, anio)
+    # panel
+    sombra = 18
+    d.rounded_rectangle([x0 + sombra * 0.5, y0 + sombra, x1 + sombra * 0.5, y1 + sombra], radius=36, fill=(0, 0, 0, 70))
+    capa = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(capa)
+    ancho, alto = x1 - x0, y1 - y0
+    tierra = (214, 196, 150) if estilo == "vector" else (40, 70, 96)
+    cd.rectangle([0, 0, ancho, alto], fill=tierra + (255,))
+
+    def costa(x):            # coordenadas locales
+        return alto * 0.24 + math.sin(x * 0.012) * 16 + math.sin(x * 0.031 + 1) * 7
+    mar = [(0, 0), (ancho, 0)] + [(x, costa(x)) for x in range(ancho, -1, -10)]
+    cd.polygon(mar, fill=((40, 140, 190) if estilo == "vector" else (28, 104, 156)) + (255,))
+    for k in range(3):        # olas
+        yy = costa(0) * (0.3 + 0.22 * k)
+        fase = t * 1.2 + k
+        cd.line([(x, yy + math.sin(x * 0.03 + fase) * 5) for x in range(20, ancho - 20, 8)],
+                fill=(255, 255, 255, 70), width=3)
+    rio = None
+    if v.get("rio", True):
+        rx = ancho * 0.84
+        rio = [(rx + math.sin(yy * 0.018) * 34 + (alto - yy) * 0.06, yy) for yy in range(alto, int(costa(rx)) - 6, -8)]
+        cd.line(rio, fill=((60, 160, 210) if estilo == "vector" else (44, 140, 190)) + (255,), width=16, joint="curve")
+    # manzanas
+    paso = 18
+    cx = ancho * float(v.get("centro", 0.42))
+    celdas = _celdas(0, 0, ancho, alto, costa, rio, paso, cx)
+    n_max = int(len(celdas) * float(v.get("lleno", 0.6)))
+    n = int(n_max * valor / vmax) if vmax else 0
+    n_prev = int(n_max * _valor_en(serie, max(desde, anio - 3)) / vmax) if vmax else 0
+    vieja = (248, 244, 236) if estilo == "vector" else (180, 205, 230)
+    nueva = (250, 160, 60) if estilo == "vector" else P.AMBAR
+    for i, (_, gx, gy) in enumerate(celdas[:n]):
+        col = nueva if i >= n_prev else vieja
+        cd.rounded_rectangle([gx - paso / 2 + 2, gy - paso / 2 + 2, gx + paso / 2 - 2, gy + paso / 2 - 2], radius=3,
+                             fill=col + (255,))
+    # rótulos dentro del mapa
+    fr = _f(estilo, 30, "SemiBold")
+    if v.get("etiqueta_mar"):
+        cd.text((ancho * 0.5, costa(ancho * 0.5) * 0.42), v["etiqueta_mar"], font=fr, fill=(255, 255, 255, 200), anchor="mm")
+    if rio and v.get("etiqueta_rio"):
+        cd.text((ancho * 0.84 - 30, alto - 40), v["etiqueta_rio"], font=fr, fill=(20, 60, 100, 230), anchor="rm")
+    if v.get("nota"):
+        cd.text((20, alto - 22), v["nota"], font=_f(estilo, 24, "SemiBold"), fill=(60, 60, 60, 200), anchor="lm")
+    mascara = Image.new("L", capa.size, 0)
+    ImageDraw.Draw(mascara).rounded_rectangle([0, 0, ancho, alto], radius=36, fill=255)
+    capa.putalpha(Image.eval(Image.composite(capa.getchannel("A"), mascara, mascara), lambda a: int(a * entra)))
+    img.alpha_composite(capa, (x0, int(y0 + (1 - entra) * 40)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=36, outline=(255, 255, 255, 90), width=3)
+    # año y valor
+    fa = _f(estilo, 84)
+    fv = _f(estilo, 64)
+    ya = y0 - 70
+    d.text((x0 + 6, ya + 5), str(int(round(anio))), font=fa, fill=(0, 0, 0, 120), anchor="lm")
+    d.text((x0, ya), str(int(round(anio))), font=fa, fill=CLARO + (255,), anchor="lm")
+    txt = f"{num(valor, 1)} {v.get('unidad', '')}".strip()
+    d.text((x1 + 4, ya + 5), txt, font=fv, fill=(0, 0, 0, 120), anchor="rm")
+    d.text((x1, ya), txt, font=fv, fill=AMARILLO + (255,), anchor="rm")
+    return img
