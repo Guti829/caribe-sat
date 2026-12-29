@@ -253,7 +253,7 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
         raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
 
 
-def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1):
+def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1, relieve: str = ""):
     """Baja las imágenes de satélite reales de una región para usarlas en una curiosidad:
     out/cuadros/<region>/rgb_<año>.png (compuesto anual Landsat o Sentinel-2 en color real) y
     ghsl_<año>.png (lo construido según el GHSL, en naranja y transparente, épocas de 5 años)."""
@@ -290,6 +290,37 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1)
             print(f"  {anio}: sin escenas")
             continue
         bajar(imagery.visualized(comp, "rgb"), f"rgb_{anio}.png")
+    if relieve:
+        # mapa de relieve de una zona amplia (por defecto el Caribe colombiano) para el mapa 3D del inicio:
+        # elevación en tierra, profundidad en el mar, sombreado, y bordes del país y los departamentos
+        o, s_, e, n_ = [float(x) for x in relieve.split(",")]
+        zona = ee.Geometry.Rectangle([o, s_, e, n_], geodesic=False)
+        srtm = ee.Image("USGS/SRTMGL1_003").select("elevation")
+        etopo = ee.Image("NOAA/NGDC/ETOPO1").select("bedrock")
+        tierra = srtm.unmask(0).max(0)
+
+        def bajar_zona(img, nombre, dims=1400):
+            for intento in (1, 2):
+                try:
+                    url = img.getThumbURL({"region": zona, "dimensions": dims, "format": "png", "crs": "EPSG:3857"})
+                    resp = requests.get(url, timeout=300)
+                    if not resp.ok:
+                        raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
+                    Image.open(io.BytesIO(resp.content)).save(out / nombre)
+                    print(f"  {nombre}")
+                    return
+                except Exception as ex:
+                    print(f"::warning title={nombre} (intento {intento})::{type(ex).__name__}: {str(ex)[:200]}")
+        bajar_zona(tierra.visualize(min=0, max=3500), "relieve_altura.png")
+        bajar_zona(etopo.visualize(min=-4500, max=0), "relieve_mar.png")
+        bajar_zona(ee.Terrain.hillshade(srtm.unmask(0), 315, 35).visualize(min=0, max=255), "relieve_sombra.png")
+        bajar_zona(srtm.unmask(-1).gt(0).Or(etopo.gt(0)).visualize(min=0, max=1), "relieve_tierra.png")
+        pais = ee.FeatureCollection("USDOS/LSIB_SIMPLE/2017").filter(ee.Filter.eq("country_na", "Colombia"))
+        deptos = ee.FeatureCollection("FAO/GAUL/2015/level1").filter(ee.Filter.eq("ADM0_NAME", "Colombia"))
+        bajar_zona(ee.Image().byte().paint(pais, 1, 3).selfMask().visualize(palette=["ffffff"]), "relieve_pais.png")
+        bajar_zona(ee.Image().byte().paint(deptos, 1, 1).selfMask().visualize(palette=["ffffff"]), "relieve_deptos.png")
+        import json as _json
+        (out / "relieve.json").write_text(_json.dumps({"bbox": [o, s_, e, n_], "crs": "EPSG:3857"}))
     col = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").select("built_surface")
     for anio in range(1975, 2021, 5):
         img = col.filterDate(f"{anio}-01-01", f"{anio + 1}-01-01").first()
@@ -329,6 +360,8 @@ def main():
     cd = sub.add_parser("cuadros", help="imágenes reales de una región para una curiosidad")
     cd.add_argument("--region", required=True)
     cd.add_argument("--anios", default="1990,1995,2000,2005,2010,2015,2020,2024")
+    cd.add_argument("--relieve", default="-77.6,7.6,-70.9,12.7",
+                    help="oeste,sur,este,norte de la zona del mapa 3D del inicio; vacío para no bajarlo")
     args = p.parse_args()
 
     cfg = load_config()
@@ -357,7 +390,7 @@ def _run(args, cfg):
     elif args.cmd == "series":
         cmd_series(cfg, args.region)
     elif args.cmd == "cuadros":
-        cmd_cuadros(cfg, args.region, args.anios)
+        cmd_cuadros(cfg, args.region, args.anios, relieve=args.relieve)
     elif args.cmd == "video":
         cmd_video(cfg, args.region, args.upload)
     elif args.cmd == "reels":
