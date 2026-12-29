@@ -4,8 +4,8 @@
 # Cifras de Soledad: GHSL dentro del municipio (FAO GAUL 2015), out/cuadros/soledad_barranquilla/municipios.json
 titulo: "¿Dónde termina Barranquilla y empieza Soledad?"
 gancho: "¿Dónde termina Barranquilla y empieza Soledad?"
-sorpresa: "El aeropuerto Ernesto Cortissoz, el que sirve a Barranquilla, queda en Soledad."
-sorpresa_voz: "Y un dato sorpresa: el aeropuerto Ernesto Cortissoz, el que sirve a Barranquilla, queda en Soledad."
+sorpresa: "Simón Bolívar celebró su último cumpleaños en Soledad. Pasó allí 34 días en 1830, en una casa que hoy es museo."
+sorpresa_voz: "Y un dato sorpresa: Simón Bolívar celebró su último cumpleaños en Soledad. Pasó allí 34 días en 1830, en una casa que hoy es museo."
 estilo: vector
 aprobado: false
 descripcion: "Desde el espacio no se ve dónde termina Barranquilla y empieza Soledad: las calles siguen de un lado al otro. Dentro de Soledad, lo construido pasó de 4,6 km² en 1990 a 9,4 km² en 2020, más del doble."
@@ -18,8 +18,8 @@ fuentes:
     url: "https://developers.google.com/earth-engine/datasets/catalog/landsat"
   - nombre: "Límites municipales: FAO GAUL 2015"
     url: "https://developers.google.com/earth-engine/datasets/catalog/FAO_GAUL_2015_level2"
-  - nombre: "Blu Radio, 26 de noviembre de 2026: el aeropuerto Ernesto Cortissoz está ubicado en Soledad"
-    url: "https://www.bluradio.com/regiones/caribe/polemica-por-avisos-de-barranquilla-en-el-cortissoz-soledad-dice-que-irrespetan-su-territorio-rg10"
+  - nombre: "El Heraldo, 13 de noviembre de 2019: Bolívar se hospedó en Soledad del 4 de octubre al 7 de noviembre de 1830 y celebró allí su último cumpleaños"
+    url: "https://www.elheraldo.co/atlantico/2019/11/13/tres-museos-restaurados-abriran-sus-puertas-en-el-atlantico-680115/"
 creditos: "Imágenes: Landsat, NASA/USGS. Relieve: NASA SRTM y NOAA. Datos: JRC GHSL, FAO GAUL."
 escenas:
   - voz: "¿Dónde termina Barranquilla y empieza Soledad? Vamos a mirarlo desde el espacio."
