@@ -439,7 +439,7 @@ def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, 
                 bb = cd.textbbox((x, 22), txt, font=_f(estilo, 44), anchor=anc)
                 cd.rounded_rectangle([bb[0] - 14, bb[1] - 8, bb[2] + 14, bb[3] + 10], radius=14, fill=(10, 16, 36, 200))
                 cd.text((x, 22), txt, font=_f(estilo, 44), fill=CLARO + (255,), anchor=anc)
-        titulo_izq, titulo_der = f"{a0} → {a1}", ""
+        titulo_izq, titulo_der = "", ""
     else:
         n = len(fotos)
         p = min(0.999, max(0, (t - 0.4) / max(0.5, dur * 0.8))) * (n - 1)
@@ -453,7 +453,7 @@ def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, 
         cons = [c for c in cons if c[0] <= anio_vis]
         if cons and v.get("mostrar_construido", True):
             ov = foto(cons[-1][1])
-            pulso = 0.55 + 0.2 * math.sin(t * 4)
+            pulso = 0.42 + 0.1 * math.sin(t * 4)
             a = ov.getchannel("A").point(lambda x: int(x * pulso))
             ov = ov.copy()
             ov.putalpha(a)

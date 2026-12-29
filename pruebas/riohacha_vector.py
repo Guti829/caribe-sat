@@ -10,6 +10,6 @@ from caribesat import estilos as E
 cfg = yaml.safe_load(open("/home/claude/caribe-sat/config.yaml"))
 ncfg = dict(cfg["narracion"]); ncfg.update({"motor": "piper", "velocidad": 1.1})
 c = yaml.safe_load(open("/home/claude/caribe-sat/curiosidades/2026-12-30-riohacha-crecimiento.yaml"))
-c["id"] = "reel-riohacha-crecimiento"
+c["id"] = "reel-riohacha-mapa-real"
 r = E.construir(c, Path("salida"), ncfg, estilo="vector")
 print(r)
