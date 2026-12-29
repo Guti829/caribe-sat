@@ -459,7 +459,28 @@ def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, 
             ov.putalpha(a)
             capa.alpha_composite(ov)
         titulo_izq, titulo_der = str(anio_vis), v.get("leyenda", "")
+    if v.get("limite"):                                         # límites (por ejemplo, municipios) encima
+        from PIL import ImageFilter
+        a_lim = foto(v["limite"]).getchannel("A").filter(ImageFilter.MaxFilter(5))
+        brillo = 0.8 + 0.2 * math.sin(t * 3)
+        halo = Image.new("RGBA", capa.size, (0, 0, 0, 255))
+        halo.putalpha(a_lim.filter(ImageFilter.GaussianBlur(4)).point(lambda a: int(a * 0.6)))
+        capa.alpha_composite(halo)
+        linea = Image.new("RGBA", capa.size, (255, 255, 255, 255))
+        linea.putalpha(a_lim.point(lambda a: int(a * brillo)))
+        capa.alpha_composite(linea)
     cd = ImageDraw.Draw(capa)
+    fe = _f(estilo, 40)
+    for k, et in enumerate(v.get("etiquetas", [])):            # nombres sobre el mapa, en fracciones del ancho y alto
+        a = ease(min(1, max(0, (t - 0.6 - 0.25 * k) / 0.4)))
+        if a <= 0:
+            continue
+        ex = (float(et["x"]) * ancho * zoom - (ancho * zoom - ancho) / 2)
+        ey = (float(et["y"]) * alto * zoom - (alto * zoom - alto) / 2)
+        bb = cd.textbbox((ex, ey), et["texto"], font=fe, anchor="mm")
+        cd.rounded_rectangle([bb[0] - 16, bb[1] - 10, bb[2] + 16, bb[3] + 12], radius=16,
+                             fill=(10, 16, 36, int(200 * a)), outline=(255, 255, 255, int(160 * a)), width=2)
+        cd.text((ex, ey), et["texto"], font=fe, fill=CLARO + (int(255 * a),), anchor="mm")
     cred = v.get("credito", "")
     if cred:
         bb = cd.textbbox((ancho - 18, alto - 18), cred, font=fx, anchor="rd")
@@ -570,7 +591,7 @@ def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
     incl = math.radians(58 - 30 * p)
     giro = math.radians(-6 + 6 * p)
     f = 1500.0
-    ancho = 900 + 120 * p
+    ancho = 880 + 50 * p
     alto = ancho * TH / TW
     centro = (540, 900)
     esquinas = []
