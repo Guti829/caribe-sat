@@ -20,6 +20,8 @@ Tipos de escena: titulo, cifra, lista, comparacion, imagen, y dos nuevos:
   satelite_real  imágenes de satélite reales, animadas (las baja: python -m caribesat.pipeline cuadros)
            {tipo: satelite_real, modo: deslizar | pasar, fotos: {1990: ruta.png, 2024: ruta.png},
             construido: {1990: ghsl_1990.png, ...}, leyenda: "Construido", credito: "Landsat · NASA/USGS"}
+  mapa_3d  mapa de relieve real como tarjeta inclinada que se acerca a la ciudad y la marca con un pin
+           {tipo: mapa_3d, relieve: out/cuadros/riohacha, lon: -72.91, lat: 11.54, nombre: "Riohacha"}
 Otras claves por escena:
   paso: "Captura"   tarjeta "2/4 Captura" que se llena paso a paso (el total son las escenas con paso)
   mascota: {expresion: feliz|sorprendida|pensando|guino, lado: derecha|izquierda, dice: "¿Y si…?"}
@@ -344,6 +346,9 @@ def _plano_escena(e, c, claves):
     elif tipo == "satelite_real":
         def extra(img, t, dur, v=v):
             return X.satelite_real(img, v, t, dur, "plano")
+    elif tipo == "mapa_3d":
+        def extra(img, t, dur, v=v):
+            return X.mapa_3d(img, v, t, dur, "plano")
     elif not dib and not v.get("mascota"):
         dib = _p_dibujo({"dibujo": "satelite"})
     return EscenaPlano([e["voz"]], dib, l1, l2, extra, claves=claves, min_dur=float(e.get("min_dur", 2.5)))
@@ -534,6 +539,8 @@ def _vector_escena(e, c, claves):
         extras.append(lambda img, t, dur, v=v: X.crecimiento(img, v, t, dur, "vector"))
     elif tipo == "satelite_real":
         extras.append(lambda img, t, dur, v=v: X.satelite_real(img, v, t, dur, "vector"))
+    elif tipo == "mapa_3d":
+        extras.append(lambda img, t, dur, v=v: X.mapa_3d(img, v, t, dur, "vector"))
     elif not dib and not v.get("mascota"):
         dib = _v_dibujo({"dibujo": "satelite"})
 

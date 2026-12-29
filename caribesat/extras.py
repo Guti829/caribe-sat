@@ -479,3 +479,158 @@ def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, 
         d.rounded_rectangle([bb[0] - 42, ya - 12, bb[0] - 18, ya + 12], radius=4, fill=(255, 140, 50, 255))
         d.text((x1, ya), titulo_der, font=fl, fill=CLARO + (255,), anchor="rm")
     return img
+
+
+# ================================================================ mapa 3D del inicio
+_MAPA = {}
+
+
+def _merc(lat):
+    return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+
+
+def _textura_relieve(carpeta: str) -> tuple:
+    """Une las capas que baja `pipeline cuadros --relieve` en un mapa de relieve con color:
+    mar oscuro según la profundidad, tierra según la altura y el sombreado, y bordes en blanco."""
+    if carpeta in _MAPA:
+        return _MAPA[carpeta]
+    import json
+    import numpy as np
+    from PIL import ImageFilter
+    from pathlib import Path
+    c = Path(carpeta)
+    meta = json.loads((c / "relieve.json").read_text())
+    alt = np.asarray(Image.open(c / "relieve_altura.png").convert("L"), np.float32) / 255 * 3500
+    mar = np.asarray(Image.open(c / "relieve_mar.png").convert("L"), np.float32) / 255
+    som = np.asarray(Image.open(c / "relieve_sombra.png").convert("L"), np.float32) / 255
+    tierra = np.asarray(Image.open(c / "relieve_tierra.png").convert("L"), np.float32) / 255 > 0.5
+    hondo, bajo = np.array([5, 18, 40], np.float32), np.array([22, 84, 128], np.float32)
+    agua = hondo + (bajo - hondo) * (mar[..., None] ** 2.2)
+    paleta = [(0, (52, 104, 60)), (200, (96, 132, 66)), (700, (150, 140, 88)), (1600, (128, 98, 66)),
+              (2800, (170, 150, 130)), (3500, (238, 234, 228))]
+    xs = np.array([a for a, _ in paleta], np.float32)
+    suelo = np.stack([np.interp(alt, xs, [col[k] for _, col in paleta]) for k in range(3)], -1)
+    luz = np.clip(0.35 + 0.85 * som, 0.25, 1.15)[..., None]
+    rgb = np.where(tierra[..., None], suelo * luz, agua)
+    base = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("RGBA")
+    for nombre, alfa in (("relieve_deptos.png", 70), ("relieve_pais.png", 235)):
+        ruta = c / nombre
+        if ruta.exists():
+            m = Image.open(ruta).convert("RGBA").getchannel("A")
+            if nombre == "relieve_pais.png":     # brillo suave alrededor del borde del país
+                brillo = m.filter(ImageFilter.GaussianBlur(6)).point(lambda a: int(a * 0.9))
+                capa = Image.new("RGBA", base.size, (150, 220, 255, 0))
+                capa.putalpha(brillo)
+                base.alpha_composite(capa)
+            capa = Image.new("RGBA", base.size, (255, 255, 255, 0))
+            capa.putalpha(m.point(lambda a: int(a * alfa / 255)))
+            base.alpha_composite(capa)
+    _MAPA[carpeta] = (base, meta["bbox"])
+    return _MAPA[carpeta]
+
+
+def _a_pixel(lon, lat, bbox, w, h):
+    o, s, e, n = bbox
+    return (lon - o) / (e - o) * w, (_merc(n) - _merc(lat)) / (_merc(n) - _merc(s)) * h
+
+
+def _coefs(desde, hacia):
+    """Coeficientes de PIL PERSPECTIVE: llevan cada punto de `hacia` (pantalla) a `desde` (textura)."""
+    import numpy as np
+    A, b = [], []
+    for (X, Y), (x, y) in zip(desde, hacia):
+        A.append([x, y, 1, 0, 0, 0, -X * x, -X * y]); b.append(X)
+        A.append([0, 0, 0, x, y, 1, -Y * x, -Y * y]); b.append(Y)
+    return np.linalg.solve(np.array(A, float), np.array(b, float)).tolist()
+
+
+def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
+    """Mapa de relieve real como una tarjeta inclinada flotando en el espacio: la cámara baja la inclinación
+    y se acerca a la ciudad, que se marca con un pin y una etiqueta. Datos: SRTM y ETOPO1 (relieve),
+    LSIB y GAUL (bordes), bajados con `python -m caribesat.pipeline cuadros`.
+    v: {relieve: carpeta, lon, lat, nombre, subtitulo, zoom: 3.2}"""
+    import numpy as np
+    from PIL import ImageFilter
+    base, bbox = _textura_relieve(v["relieve"])
+    BW, BH = base.size
+    px, py = _a_pixel(float(v["lon"]), float(v["lat"]), bbox, BW, BH)
+    p = ease(min(1, max(0, (t - 0.2) / max(0.6, dur * 0.8))))
+    zoom = 1 + (float(v.get("zoom", 3.2)) - 1) * p
+    # ventana de la textura: del mapa completo a la ciudad
+    cw, ch = BW / zoom, BH / zoom
+    cx = BW / 2 + (px - BW / 2) * min(1, p * 1.3)
+    cy = BH / 2 + (py - BH / 2) * min(1, p * 1.3)
+    cx = min(max(cx, cw / 2), BW - cw / 2)
+    cy = min(max(cy, ch / 2), BH - ch / 2)
+    caja = (cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2)
+    TW = 1100
+    TH = int(TW * BH / BW)
+    tex = base.resize((TW, TH), Image.BICUBIC, box=caja)
+    # cámara: tarjeta inclinada sobre el eje X que se va enderezando, con un leve giro
+    incl = math.radians(58 - 30 * p)
+    giro = math.radians(-6 + 6 * p)
+    f = 1500.0
+    ancho = 900 + 120 * p
+    alto = ancho * TH / TW
+    centro = (540, 900)
+    esquinas = []
+    for (u, w) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        x, y = u * ancho / 2, w * alto / 2
+        x, y = x * math.cos(giro) - y * math.sin(giro), x * math.sin(giro) + y * math.cos(giro)
+        yy, z = y * math.cos(incl), -y * math.sin(incl)
+        esquinas.append((centro[0] + f * x / (f + z), centro[1] + f * yy / (f + z)))
+    entra = ease(min(1, t / 0.6))
+    if entra <= 0:
+        return img
+    # sombra y halo debajo de la tarjeta
+    sombra = Image.new("L", img.size, 0)
+    ImageDraw.Draw(sombra).polygon([(x + 10, y + 40) for x, y in esquinas], fill=int(170 * entra))
+    sombra = sombra.filter(ImageFilter.GaussianBlur(28))
+    negro = Image.new("RGBA", img.size, (0, 0, 0, 255))
+    negro.putalpha(sombra)
+    img.alpha_composite(negro)
+    halo = Image.new("L", img.size, 0)
+    ImageDraw.Draw(halo).polygon(esquinas, fill=int(90 * entra))
+    halo = halo.filter(ImageFilter.GaussianBlur(40))
+    azul = Image.new("RGBA", img.size, (90, 170, 255, 255))
+    azul.putalpha(halo)
+    img.alpha_composite(azul)
+    coef = _coefs([(0, 0), (TW, 0), (TW, TH), (0, TH)], esquinas)
+    proy = tex.transform(img.size, Image.PERSPECTIVE, coef, Image.BICUBIC)
+    mascara = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mascara).polygon(esquinas, fill=int(255 * entra))
+    proy.putalpha(mascara)
+    img.alpha_composite(proy)
+    d = ImageDraw.Draw(img)
+    d.polygon(esquinas, outline=(255, 255, 255, int(120 * entra)), width=2)
+    # el pin: la posición de la ciudad en la textura, llevada a la pantalla
+    tx, ty = (px - caja[0]) / (caja[2] - caja[0]) * TW, (py - caja[1]) / (caja[3] - caja[1]) * TH
+    inv = np.linalg.inv(np.array([[coef[0], coef[1], coef[2]], [coef[3], coef[4], coef[5]], [coef[6], coef[7], 1.0]]))
+    q = inv @ np.array([tx, ty, 1.0])
+    sx, sy = q[0] / q[2], q[1] / q[2]
+    pin = ease(min(1, max(0, (t - dur * 0.45) / 0.6)))
+    if pin > 0:
+        for k in range(2):
+            fase = ((t * 0.9) + k * 0.5) % 1
+            r = 14 + 60 * fase
+            d.ellipse([sx - r, sy - r * 0.55, sx + r, sy + r * 0.55], outline=(255, 200, 80, int(220 * (1 - fase) * pin)), width=3)
+        alto_pin = 150 * pin
+        d.line([(sx, sy), (sx, sy - alto_pin)], fill=(255, 255, 255, 230), width=3)
+        d.ellipse([sx - 9, sy - 9, sx + 9, sy + 9], fill=(255, 200, 80, 255), outline=(255, 255, 255, 255), width=3)
+        if pin > 0.6:
+            fn = _f(estilo, 40)
+            fs = _f(estilo, 26, "SemiBold")
+            nombre = v.get("nombre", "").upper()
+            sub = v.get("subtitulo", f"{abs(v['lat']):.2f}° {'N' if v['lat'] >= 0 else 'S'} · {abs(v['lon']):.2f}° {'O' if v['lon'] < 0 else 'E'}").replace(".", ",")
+            w = max(d.textlength(nombre, font=fn), d.textlength(sub, font=fs)) + 44
+            x0 = min(max(sx - w / 2, 40), 1040 - w)
+            y0 = sy - alto_pin - 96
+            a = int(255 * min(1, (pin - 0.6) / 0.4))
+            d.rounded_rectangle([x0, y0, x0 + w, y0 + 92], radius=14, fill=(8, 16, 34, int(a * 0.85)),
+                                outline=(110, 205, 255, a), width=2)
+            d.text((x0 + 22, y0 + 32), nombre, font=fn, fill=(245, 247, 252, a), anchor="lm")
+            d.text((x0 + 22, y0 + 70), sub, font=fs, fill=(110, 205, 255, a), anchor="lm")
+    if v.get("credito"):
+        fc = _f(estilo, 24, "SemiBold")
+        d.text((1040, 1330), v["credito"], font=fc, fill=(200, 210, 230, int(200 * entra)), anchor="rd")
+    return img

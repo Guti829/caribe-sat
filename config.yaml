@@ -120,6 +120,18 @@ regiones:
     anio_inicio: 1990
     paso_anios: 2
 
+  - id: soledad_barranquilla
+    nombre: Soledad y Barranquilla
+    grupo: Capitales
+    tema: Ciudades que se juntan
+    bbox: [-74.86, 10.85, -74.72, 10.98]
+    municipios: [Soledad, Barranquilla]
+    sensor: landsat
+    capa_video: rgb
+    metrica: urbano
+    anio_inicio: 1990
+    paso_anios: 2
+
   - id: valledupar
     nombre: Valledupar
     grupo: Capitales

@@ -253,7 +253,8 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
         raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
 
 
-def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1, relieve: str = ""):
+def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1, relieve: str = "",
+                municipios: str = ""):
     """Baja las imágenes de satélite reales de una región para usarlas en una curiosidad:
     out/cuadros/<region>/rgb_<año>.png (compuesto anual Landsat o Sentinel-2 en color real) y
     ghsl_<año>.png (lo construido según el GHSL, en naranja y transparente, épocas de 5 años)."""
@@ -321,6 +322,23 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1,
         bajar_zona(ee.Image().byte().paint(deptos, 1, 1).selfMask().visualize(palette=["ffffff"]), "relieve_deptos.png")
         import json as _json
         (out / "relieve.json").write_text(_json.dumps({"bbox": [o, s_, e, n_], "crs": "EPSG:3857"}))
+    municipios = municipios or ",".join(r.get("municipios", []))
+    if municipios:
+        # km² construidos (GHSL) dentro de cada municipio, y sus límites dibujados, para comparar ciudades
+        import json as _json
+        from .timelapse import ghsl_built_km2
+        gaul = ee.FeatureCollection("FAO/GAUL/2015/level2").filter(ee.Filter.eq("ADM0_NAME", "Colombia"))
+        series = {}
+        for nombre in [m.strip() for m in municipios.split(",") if m.strip()]:
+            fc = gaul.filter(ee.Filter.eq("ADM2_NAME", nombre))
+            info = fc.aggregate_array("ADM1_NAME").getInfo()
+            print(f"  municipio {nombre}: {info}")
+            if not info:
+                continue
+            series[nombre] = {"departamento": info, "km2": ghsl_built_km2(fc.geometry())}
+        (out / "municipios.json").write_text(_json.dumps(series, ensure_ascii=False, indent=1))
+        lim = gaul.filterBounds(geom)
+        bajar(ee.Image().byte().paint(lim, 1, 3).selfMask().visualize(palette=["ffffff"]), "limites.png")
     col = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").select("built_surface")
     for anio in range(1975, 2021, 5):
         img = col.filterDate(f"{anio}-01-01", f"{anio + 1}-01-01").first()
@@ -362,6 +380,7 @@ def main():
     cd.add_argument("--anios", default="1990,1995,2000,2005,2010,2015,2020,2024")
     cd.add_argument("--relieve", default="-77.6,7.6,-70.9,12.7",
                     help="oeste,sur,este,norte de la zona del mapa 3D del inicio; vacío para no bajarlo")
+    cd.add_argument("--municipios", default="", help="municipios (GAUL) para medir km² construidos, separados por coma")
     args = p.parse_args()
 
     cfg = load_config()
@@ -390,7 +409,7 @@ def _run(args, cfg):
     elif args.cmd == "series":
         cmd_series(cfg, args.region)
     elif args.cmd == "cuadros":
-        cmd_cuadros(cfg, args.region, args.anios, relieve=args.relieve)
+        cmd_cuadros(cfg, args.region, args.anios, relieve=args.relieve, municipios=args.municipios)
     elif args.cmd == "video":
         cmd_video(cfg, args.region, args.upload)
     elif args.cmd == "reels":
