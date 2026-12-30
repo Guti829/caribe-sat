@@ -174,7 +174,8 @@ def _medida(img, v, t, dur, estilo, hay_dibujo=False):
         d.text((540, y_num), texto, font=f, fill=(250, 210, 70, 255), anchor="mm", stroke_width=6, stroke_fill=(20, 20, 30, 255))
     if v.get("etiqueta") and p >= 1:
         fe = P.F_TXT if estilo == "plano" else V.F_LUGAR
-        d.text((540, y_lin + 70), v["etiqueta"], font=fe, fill=(230, 235, 245, 255), anchor="mm")
+        d.text((540, y_lin + 70), v["etiqueta"], font=fe, fill=(230, 235, 245, 255), anchor="mm",
+               stroke_width=6, stroke_fill=(30, 20, 46, 255))
 
 
 def _serie(img, c, estilo):
@@ -552,6 +553,10 @@ def _vector_escena(e, c, claves):
         extras.append(lambda img, t, dur, v=v: X.mapa_3d(img, v, t, dur, "vector"))
     elif tipo == "muneco":
         extras.append(lambda img, t, dur, v=v: X.muneco(img, v, t, dur, "vector"))
+    elif tipo == "barco_rio":
+        extras.append(lambda img, t, dur, v=v: X.barco_rio(img, v, t, dur, "vector"))
+    elif tipo == "pueblo_colonial":
+        extras.append(lambda img, t, dur, v=v: X.pueblo_colonial(img, v, t, dur, "vector"))
     elif not dib and not v.get("mascota"):
         dib = _v_dibujo({"dibujo": "satelite"})
 
@@ -635,6 +640,7 @@ def construir(c: dict, out_dir: Path, ncfg: dict, estilo: str = "plano", voz=Non
         raise ValueError(f"estilo desconocido: {estilo}")
     claves = _claves(c)
     c = dict(c)
+    V.TEMA = c.get("fondo", "noche")
     if c.get("gancho") and c.get("escenas") and not c["escenas"][0]["visual"].get("titular"):
         e0 = dict(c["escenas"][0]); e0["visual"] = dict(e0["visual"])
         pal = c["gancho"].split()

@@ -636,19 +636,26 @@ def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
     # los pines: la posición de cada ciudad en la textura, llevada a la pantalla
     inv = np.linalg.inv(np.array([[coef[0], coef[1], coef[2]], [coef[3], coef[4], coef[5]], [coef[6], coef[7], 1.0]]))
     varios = len(puntos) > 1
+    inicio = v.get("inicio")
+    intervalo = float(v.get("intervalo", 0.45))
     for k, q_ in enumerate(puntos):
+        t_pin = float(q_["t"]) if "t" in q_ else (float(inicio) if inicio is not None else dur * (0.3 if varios else 0.45)) + intervalo * k
+        if q_.get("recuadro"):                      # lugar fuera del mapa (p. ej. San Andrés): recuadro aparte
+            _recuadro_isla(d, img, q_, t, t_pin, estilo, esquinas)
+            d = ImageDraw.Draw(img)
+            continue
         qx, qy = _a_pixel(float(q_["lon"]), float(q_["lat"]), bbox, BW, BH)
         tx, ty = (qx - caja[0]) / (caja[2] - caja[0]) * TW, (qy - caja[1]) / (caja[3] - caja[1]) * TH
         q = inv @ np.array([tx, ty, 1.0])
         sx, sy = q[0] / q[2], q[1] / q[2]
-        pin = ease(min(1, max(0, (t - dur * (0.3 if varios else 0.45) - 0.45 * k) / 0.6)))
+        pin = ease(min(1, max(0, (t - t_pin) / 0.6)))
         if pin <= 0:
             continue
         for j in range(2):
             fase = ((t * 0.9) + j * 0.5) % 1
             r = (10 if varios else 14) + (40 if varios else 60) * fase
             d.ellipse([sx - r, sy - r * 0.55, sx + r, sy + r * 0.55], outline=(255, 200, 80, int(220 * (1 - fase) * pin)), width=3)
-        alto_pin = (70 + 40 * (k % 2) if varios else 150) * pin
+        alto_pin = float(q_.get("alto", 70 + 40 * (k % 2) if varios else 150)) * pin
         d.line([(sx, sy), (sx, sy - alto_pin)], fill=(255, 255, 255, 230), width=3)
         d.ellipse([sx - 9, sy - 9, sx + 9, sy + 9], fill=(255, 200, 80, 255), outline=(255, 255, 255, 255), width=3)
         if pin > 0.6:
@@ -657,7 +664,7 @@ def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
             if varios:
                 fn = _f(estilo, 30)
                 w = d.textlength(nombre, font=fn) + 28
-                x0 = min(max(sx - w / 2, 30), 1050 - w)
+                x0 = min(max(sx - w / 2 + float(q_.get("dx", 0)), 30), 1050 - w)
                 y0 = sy - alto_pin - 50
                 d.rounded_rectangle([x0, y0, x0 + w, y0 + 48], radius=12, fill=(8, 16, 34, int(a * 0.85)),
                                     outline=(110, 205, 255, a), width=2)
@@ -678,6 +685,36 @@ def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
         fc = _f(estilo, 24, "SemiBold")
         d.text((1040, 1330), v["credito"], font=fc, fill=(200, 210, 230, int(200 * entra)), anchor="rd")
     return img
+
+
+def _recuadro_isla(d, img, q_, t, t_pin, estilo, esquinas):
+    """Recuadro con una isla para un lugar que no cabe en el mapa, unido al borde izquierdo de la tarjeta."""
+    pin = ease(min(1, max(0, (t - t_pin) / 0.6)))
+    if pin <= 0:
+        return
+    a = int(255 * pin)
+    x0, y0, x1, y1 = 50, 1225, 320, 1420
+    off = (1 - pin) * -120
+    x0, x1 = x0 + off, x1 + off
+    d.rounded_rectangle([x0, y0, x1, y1], radius=18, fill=(14, 70, 120, int(a * 0.92)), outline=(110, 205, 255, a), width=3)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + 10
+    isla = [(cx - 12, cy - 58), (cx + 14, cy - 40), (cx + 18, cy - 6), (cx + 10, cy + 40), (cx - 8, cy + 52), (cx - 18, cy + 10), (cx - 20, cy - 30)]
+    d.polygon(isla, fill=(232, 204, 140, a), outline=(255, 240, 200, a))
+    d.polygon([(x + (cx - x) * 0.25, y + (cy - y) * 0.25) for x, y in isla], fill=(110, 170, 90, a))
+    for j in range(2):
+        fase = ((t * 0.9) + j * 0.5) % 1
+        r = 10 + 34 * fase
+        d.ellipse([cx - r, cy - r * 0.55, cx + r, cy + r * 0.55], outline=(255, 200, 80, int(220 * (1 - fase) * pin)), width=3)
+    d.ellipse([cx - 9, cy - 9, cx + 9, cy + 9], fill=(255, 200, 80, a), outline=(255, 255, 255, a), width=3)
+    fn = _f(estilo, 28)
+    d.text((cx, y0 + 26), q_.get("nombre", "").upper(), font=fn, fill=(245, 247, 252, a), anchor="mm")
+    # línea punteada hacia el mapa (esquina izquierda de arriba de la tarjeta)
+    ex, ey = esquinas[3][0] + 60, esquinas[3][1] - 40
+    sx0, sy0 = (x0 + x1) / 2 + 40, y0
+    for k in range(10):
+        f0, f1 = k / 10, k / 10 + 0.05
+        d.line([(sx0 + (ex - sx0) * f0, sy0 + (ey - sy0) * f0), (sx0 + (ex - sx0) * f1, sy0 + (ey - sy0) * f1)],
+               fill=(110, 205, 255, a), width=3)
 
 
 # ================================================================ muñeco de año viejo
@@ -776,7 +813,7 @@ def muneco(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
         # reloj que llega a las 12
         f = _f(estilo, 96)
         seg = max(0, 10 - int(t * 10 / max(0.1, dur * 0.35)))
-        txt = "12:00" if p_fuego > 0 else f"11:59:{50 + (10 - seg):02d}"
+        txt = "12:00" if p_fuego > 0 else f"11:59:{min(59, 50 + (10 - seg)):02d}"
         if p_fuego > 0:
             txt = "12:00"
         col = (255, 220, 90) if p_fuego > 0 else (245, 247, 252)
@@ -784,3 +821,119 @@ def muneco(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
         d.text((cx, 355), txt, font=f, fill=col + (255,), anchor="mm")
     return img
 
+
+
+# ================================================================ champán por el río
+def barco_rio(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
+    """Un champán (la canoa grande con techo de palma de los bogas del Magdalena) que cruza la
+    pantalla cargado de bultos, con dos bogas empujando con varas. Pensado para el fondo "rio".
+    v: {pildora: texto opcional arriba, p. ej. "1540"}"""
+    d = ImageDraw.Draw(img)
+    p = min(1, t / max(1.0, dur))
+    cx = -120 + 820 * p
+    base = 1450 + 6 * math.sin(t * 2.4)
+    balanceo = 0.02 * math.sin(t * 2.4)
+    L, alto = 600, 80
+
+    def r(x, y):                     # giro leve alrededor del centro del casco
+        return (cx + x * math.cos(balanceo) - y * math.sin(balanceo), base + x * math.sin(balanceo) + y * math.cos(balanceo))
+    # estela
+    for j in range(5):
+        a = int(150 - j * 28)
+        d.arc([cx - L / 2 - 80 - j * 50, base - 10, cx - L / 2 + 20 - j * 50, base + 26], 200, 340,
+              fill=(255, 230, 190, max(0, a)), width=4)
+    # casco de madera
+    casco = [r(-L / 2, -20), r(L / 2 + 40, -40), r(L / 2, 10), r(L / 2 - 40, alto - 30), r(-L / 2 + 30, alto - 30), r(-L / 2 - 20, 0)]
+    d.polygon(casco, fill=(110, 64, 36, 255))
+    d.line([r(-L / 2, -20), r(L / 2 + 40, -40)], fill=(160, 104, 60, 255), width=8)
+    # techo de palma (bóveda)
+    for k in range(3):
+        y0 = -20 - k * 4
+        d.chord([*r(-L / 2 + 90, y0 - 170), *r(L / 2 - 70, y0 + 60)], 180, 360, fill=(190 - k * 20, 150 - k * 18, 70, 255))
+    for x in range(-L // 2 + 100, L // 2 - 80, 26):
+        d.line([r(x, -30), r(x + 6, -120)], fill=(150, 112, 52, 200), width=3)
+    # bultos de carga asomados
+    for i, x in enumerate(range(-L // 2 + 120, L // 2 - 110, 70)):
+        col = [(214, 190, 140), (190, 160, 110), (170, 120, 80)][i % 3]
+        d.rounded_rectangle([*r(x, -70), *r(x + 58, -22)], radius=10, fill=col + (255,))
+    # dos bogas con varas
+    for bx, fase in ((L / 2 - 20, 0.0), (-L / 2 + 40, 1.4)):
+        mov = math.sin(t * 2.2 + fase)
+        hx, hy = r(bx, -40)
+        d.line([(hx - 40 + 30 * mov, hy - 150), (hx + 60 + 30 * mov, hy + 120)], fill=(225, 190, 120, 255), width=7)  # vara
+        d.line([(hx, hy), (hx - 4, hy - 46)], fill=(120, 76, 50, 255), width=18)                 # piernas
+        d.rounded_rectangle([hx - 18, hy - 100, hx + 14, hy - 44], radius=10, fill=(245, 240, 228, 255))  # camisa
+        d.line([(hx + 6, hy - 88), (hx - 30 + 30 * mov, hy - 108)], fill=(150, 96, 62, 255), width=10)   # brazo
+        d.ellipse([hx - 17, hy - 134, hx + 15, hy - 102], fill=(150, 96, 62, 255))                # cabeza
+        d.ellipse([hx - 34, hy - 132, hx + 32, hy - 118], fill=(232, 206, 140, 255))              # sombrero
+        d.ellipse([hx - 16, hy - 150, hx + 14, hy - 122], fill=(232, 206, 140, 255))
+    if v.get("marca_tiempo"):
+        f = _f(estilo, 44)
+        a = int(255 * min(1, max(0, (t - 0.4) / 0.5)))
+        w = d.textlength(v["marca_tiempo"], font=f) + 56
+        d.rounded_rectangle([540 - w / 2, 470, 540 + w / 2, 546], radius=38, fill=(250, 190, 70, a))
+        d.text((540, 508), v["marca_tiempo"], font=f, fill=(40, 24, 50, a), anchor="mm")
+    return img
+
+
+# ================================================================ pueblo colonial
+def pueblo_colonial(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
+    """Hilera de casas coloniales de colores con balcones de madera y tres iglesias frente al río,
+    que aparecen una por una. Ilustración inspirada en la descripción de la UNESCO de Mompox
+    (casas en hilera con tiendas abajo, balcones, tres plazas con su iglesia a lo largo del río)."""
+    d = ImageDraw.Draw(img)
+    suelo = 1390
+    colores = [(236, 178, 72), (226, 120, 98), (120, 176, 200), (238, 214, 160), (150, 196, 130), (230, 150, 170),
+               (240, 196, 110), (130, 160, 214)]
+    casas = []
+    x = 20
+    i = 0
+    while x < W - 20:
+        w = 150 if i % 3 else 190
+        casas.append((x, w, 230 + 40 * (i % 2), colores[i % len(colores)]))
+        x += w + 6
+        i += 1
+    iglesias = {1: 1.0, 3: 1.25, 5: 1.0}           # posición en la hilera y escala de la torre
+    n = len(casas)
+    for k, (x, w, h, col) in enumerate(casas):
+        p = salto((t - 0.25 - k * dur * 0.5 / n) / 0.45)
+        if p <= 0:
+            continue
+        top = suelo - h * p
+        if k in iglesias and p > 0.35:              # torre de iglesia detrás de la casa
+            s = iglesias[k]
+            tx = x + w / 2
+            th = 330 * s * p
+            d.rectangle([tx - 46 * s, suelo - h - th + 60, tx + 46 * s, suelo - h + 40], fill=(244, 206, 96, 255))
+            d.rectangle([tx - 56 * s, suelo - h - th + 40, tx + 56 * s, suelo - h - th + 64], fill=(250, 236, 200, 255))
+            d.arc([tx - 24 * s, suelo - h - th + 90, tx + 24 * s, suelo - h - th + 150], 180, 360, fill=(120, 80, 50, 255), width=6)
+            d.rectangle([tx - 24 * s, suelo - h - th + 120, tx + 24 * s, suelo - h - th + 160], fill=(120, 80, 50, 255))
+            d.polygon([(tx - 40 * s, suelo - h - th + 40), (tx, suelo - h - th - 40 * s), (tx + 40 * s, suelo - h - th + 40)],
+                      fill=(220, 120, 80, 255))
+            d.line([(tx, suelo - h - th - 40 * s), (tx, suelo - h - th - 90 * s)], fill=(250, 236, 200, 255), width=5)
+            d.line([(tx - 16, suelo - h - th - 70 * s), (tx + 16, suelo - h - th - 70 * s)], fill=(250, 236, 200, 255), width=5)
+        d.rectangle([x, top, x + w, suelo], fill=col + (255,))
+        d.polygon([(x - 10, top), (x + w + 10, top), (x + w, top - 26), (x, top - 26)], fill=(176, 84, 56, 255))  # tejas
+        # puerta en arco y ventanas
+        pw = w * 0.32
+        d.rectangle([x + w / 2 - pw / 2, suelo - 110, x + w / 2 + pw / 2, suelo], fill=(96, 60, 40, 255))
+        d.ellipse([x + w / 2 - pw / 2, suelo - 140, x + w / 2 + pw / 2, suelo - 80], fill=(96, 60, 40, 255))
+        if h * p > 180:
+            by = top + 70
+            d.rectangle([x + 16, by - 40, x + w - 16, by + 14], fill=(250, 240, 220, 120))
+            d.rectangle([x + 10, by + 14, x + w - 10, by + 24], fill=(110, 70, 42, 255))           # balcón
+            for bx in range(int(x + 16), int(x + w - 10), 16):
+                d.line([(bx, by + 24), (bx, by + 58)], fill=(110, 70, 42, 255), width=4)
+            d.line([(x + 10, by + 58), (x + w - 10, by + 58)], fill=(110, 70, 42, 255), width=5)
+    # faroles que se encienden
+    if t > dur * 0.6:
+        a = int(255 * min(1, (t - dur * 0.6) / 0.6))
+        for fx in range(120, W, 240):
+            d.line([(fx, suelo + 10), (fx, suelo - 120)], fill=(40, 30, 36, 255), width=6)
+            glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(glow).ellipse([fx - 46, suelo - 170, fx + 46, suelo - 78], fill=(255, 210, 120, a // 2))
+            from PIL import ImageFilter
+            img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
+            d = ImageDraw.Draw(img)
+            d.ellipse([fx - 14, suelo - 138, fx + 14, suelo - 110], fill=(255, 226, 150, a))
+    return img

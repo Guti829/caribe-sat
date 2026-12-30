@@ -65,7 +65,131 @@ def _capas_suelo(t):
     return capas
 
 
+# Tema del fondo: "noche" (cielo con estrellas y playa), "rio" (atardecer sobre un río con orillas verdes)
+# o "fiesta" (noche con fuegos artificiales). Lo fija construir() con la clave `fondo` del guion.
+TEMA = "noche"
+_FONDOS = {}
+
+
+def _degradado(paradas):
+    y = np.linspace(0, 1, H)[:, None]
+    c = np.zeros((H, 1, 3))
+    for (y0, c0), (y1, c1) in zip(paradas, paradas[1:]):
+        m = (y >= y0) & (y <= y1)
+        f = (y - y0) / max(1e-6, y1 - y0)
+        mix = np.array(c0, float) + (np.array(c1, float) - np.array(c0, float)) * f
+        c = np.where(m[:, :, None], mix[:, None, :] if mix.ndim == 2 else mix, c)
+    arr = np.broadcast_to(c.reshape(H, 1, 3), (H, W, 3)).astype(np.uint8)
+    return Image.fromarray(arr)
+
+
+def _fondo_rio(t):
+    if "rio" not in _FONDOS:
+        cielo = _degradado([(0, (28, 22, 64)), (0.32, (96, 46, 98)), (0.58, (214, 96, 72)), (0.74, (250, 170, 90)),
+                            (1, (250, 190, 110))]).convert("RGBA")
+        d = ImageDraw.Draw(cielo)
+        # sol bajo, con halo
+        halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(halo).ellipse([540 - 330, 1260 - 330, 540 + 330, 1260 + 330], fill=(255, 210, 120, 120))
+        halo = halo.filter(ImageFilter.GaussianBlur(90))
+        cielo.alpha_composite(halo)
+        d = ImageDraw.Draw(cielo)
+        d.ellipse([540 - 130, 1250 - 130, 540 + 130, 1250 + 130], fill=(255, 226, 150, 255))
+        # orillas lejanas con árboles
+        rnd = random.Random(5)
+        pts = [(0, 1400)]
+        for x in range(0, W + 20, 20):
+            pts.append((x, 1330 - 30 * abs(math.sin(x * 0.011)) - rnd.uniform(0, 26)))
+        pts.append((W, 1400))
+        d.polygon(pts, fill=(48, 40, 66, 255))
+        for _ in range(8):                      # palmas en la orilla: tronco curvo y hojas que cuelgan
+            x = rnd.uniform(30, W - 30)
+            base, alto, inc = 1345, rnd.uniform(130, 210), rnd.uniform(-30, 30)
+            tronco = [(x + inc * (k / 10) ** 2, base - alto * k / 10) for k in range(11)]
+            d.line(tronco, fill=(36, 30, 52, 255), width=9, joint="curve")
+            tx, ty = tronco[-1]
+            for a in range(7):
+                ang = math.pi * (-0.05 + a * 0.185)
+                lado = math.cos(ang)
+                pts = []
+                for k in range(9):
+                    f = k / 8
+                    pts.append((tx + 95 * lado * f, ty - 34 * math.sin(ang) * f + 55 * f * f))
+                hoja = pts + [(px, py + 9 * (1 - abs(2 * (i / 8) - 1))) for i, (px, py) in enumerate(pts)][::-1]
+                d.polygon(hoja, fill=(36, 30, 52, 255))
+        _FONDOS["rio"] = cielo
+    img = _FONDOS["rio"].copy()
+    d = ImageDraw.Draw(img)
+    # el río: capas con brillos que se mueven
+    for base, col, amp, k, vel in [(1390, (120, 70, 80), 6, 0.004, 0.4), (1460, (150, 88, 82), 9, 0.003, -0.3),
+                                   (1560, (110, 70, 78), 12, 0.0025, 0.35), (1690, (70, 98, 60), 30, 0.0016, 0.0),
+                                   (1790, (52, 80, 48), 36, 0.0012, 0.0)]:
+        pts = [(0, H)]
+        for x in range(0, W + 30, 30):
+            pts.append((x, base + amp * math.sin(x * k * 2 * math.pi + t * vel * 2)))
+        pts.append((W, H))
+        d.polygon(pts, fill=col + (255,))
+    for b in range(5):                              # garzas que cruzan el cielo
+        x = (t * (38 + 9 * b) + b * 230) % (W + 200) - 100
+        y = 560 + b * 70 + 12 * math.sin(t * 1.3 + b)
+        ala = 16 * math.sin(t * 6 + b * 1.7)
+        d.line([(x - 26, y - ala), (x, y), (x + 26, y - ala)], fill=(250, 236, 220, 220), width=5, joint="curve")
+    for j in range(14):                             # reflejo del sol en el agua
+        y = 1400 + j * 18
+        w = 160 - j * 9 + 20 * math.sin(t * 3 + j)
+        if w > 0:
+            d.rounded_rectangle([540 - w / 2, y, 540 + w / 2, y + 5], radius=3, fill=(255, 214, 140, 170 - j * 9))
+    return img
+
+
+def _fondo_fiesta(t):
+    if "fiesta" not in _FONDOS:
+        _FONDOS["fiesta"] = _degradado([(0, (8, 6, 26)), (0.6, (26, 16, 58)), (1, (60, 28, 70))]).convert("RGBA")
+    img = _FONDOS["fiesta"].copy()
+    capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(capa)
+    colores = [(255, 200, 80), (255, 90, 120), (110, 205, 255), (130, 240, 150), (220, 140, 255)]
+    for k in range(6):                              # fuegos artificiales que estallan por turnos
+        per = 2.6
+        ciclo = int((t + k * 0.43) / per)
+        f = ((t + k * 0.43) % per) / per
+        rnd = random.Random(k * 97 + ciclo * 13)
+        cx, cy = rnd.uniform(120, W - 120), rnd.uniform(160, 760)
+        col = colores[(k + ciclo) % len(colores)]
+        if f < 0.18:                                # la estela que sube
+            yy = 1400 - (1400 - cy) * (f / 0.18)
+            d.ellipse([cx - 4, yy - 4, cx + 4, yy + 4], fill=col + (230,))
+            continue
+        q = (f - 0.18) / 0.82
+        r = 40 + 190 * (1 - (1 - q) ** 2)
+        a = int(240 * (1 - q) ** 1.3)
+        for n in range(28):
+            ang = 2 * math.pi * n / 28 + k
+            x, y = cx + r * math.cos(ang), cy + r * math.sin(ang) + 60 * q * q
+            d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=col + (a,))
+            x2, y2 = cx + r * 0.7 * math.cos(ang), cy + r * 0.7 * math.sin(ang) + 50 * q * q
+            d.line([(x2, y2), (x, y)], fill=col + (a // 2,), width=3)
+    img.alpha_composite(capa.filter(ImageFilter.GaussianBlur(1.2)))
+    d = ImageDraw.Draw(img)
+    # techos de un barrio en silueta
+    rnd = random.Random(3)
+    x = 0
+    while x < W:
+        w, h = rnd.uniform(90, 170), rnd.uniform(90, 200)
+        d.rectangle([x, 1450 - h, x + w, H], fill=(18, 14, 34, 255))
+        d.polygon([(x - 8, 1450 - h), (x + w / 2, 1450 - h - 50), (x + w + 8, 1450 - h)], fill=(22, 16, 40, 255))
+        for wx in range(int(x + 18), int(x + w - 30), 46):
+            if rnd.random() < 0.6:
+                d.rectangle([wx, 1450 - h + 30, wx + 22, 1450 - h + 60], fill=(255, 196, 100, 200))
+        x += w + 4
+    return img
+
+
 def fondo(t):
+    if TEMA == "rio":
+        return _fondo_rio(t)
+    if TEMA == "fiesta":
+        return _fondo_fiesta(t)
     global _CIELO, _ESTRELLAS
     if _CIELO is None:
         _CIELO = _cielo()

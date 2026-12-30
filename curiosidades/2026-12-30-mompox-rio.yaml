@@ -2,21 +2,22 @@
 # Imágenes: python -m caribesat.pipeline cuadros --region mompox_rio  y  --region mompox_centro
 titulo: "¿Por qué Mompox parece detenida en el tiempo?"
 gancho: "¿Por qué Mompox parece detenida en el tiempo?"
-sorpresa: "Esa crisis la salvó: como nadie tumbó sus casas para construir otras, en 1995 la UNESCO la declaró Patrimonio de la Humanidad."
-sorpresa_voz: "Y un dato sorpresa: esa crisis la salvó. Como nadie tumbó sus casas para construir otras, en 1995 la UNESCO la declaró Patrimonio de la Humanidad."
+sorpresa: "Perder el río la salvó: como nadie tumbó sus casas para construir otras, en 1995 la UNESCO la declaró Patrimonio de la Humanidad."
+sorpresa_voz: "Y un dato sorpresa: perder el río la salvó. Como nadie tumbó sus casas para construir otras, en 1995 la UNESCO la declaró Patrimonio de la Humanidad."
 estilo: vector
+fondo: rio
 aprobado: false
 descripcion: "El río Magdalena se parte en dos cerca de Mompox, y con los años el agua y los barcos se fueron por el otro brazo, el de Loba. Sin el comercio del río, Mompox dejó de cambiar, y por eso su centro colonial sigue en pie."
 pregunta: "¿Ya conoces Mompox?"
 hashtags: ["#Mompox", "#RíoMagdalena", "#Bolívar", "#CaribeColombiano", "#Satélites"]
 fuentes:
-  - nombre: "UNESCO, Centro Histórico de Santa Cruz de Mompox (1995): perdió su importancia económica en el siglo XIX y su centro no sufrió presiones para renovarse"
+  - nombre: "UNESCO, Centro Histórico de Santa Cruz de Mompox (1995): fundada en 1540 a orillas del Magdalena; por el río pasaba el comercio entre Cartagena y el interior; perdió su importancia económica en el siglo XIX y su centro no sufrió presiones para renovarse; tres plazas con su iglesia a lo largo del río"
     url: "https://whc.unesco.org/en/list/742"
   - nombre: "La República, 9 de julio de 2022: según Cormagdalena, el río cambió su curso por el brazo de Loba y los pueblos esperaron más de un siglo para volver a navegar el brazo de Mompox"
     url: "https://www.larepublica.co/economia/inicia-obra-de-dragado-en-el-brazo-de-mompox-que-beneficiara-a-264-000-habitantes-3400434"
   - nombre: "Landsat (USGS) y Sentinel-2 (ESA), en Google Earth Engine; agua: JRC Global Surface Water"
     url: "https://developers.google.com/earth-engine/datasets/catalog/JRC_GSW1_4_GlobalSurfaceWater"
-creditos: "Imágenes: Landsat, NASA/USGS; Sentinel-2, ESA. Agua: JRC. Relieve: NASA SRTM y NOAA."
+creditos: "Imágenes: Landsat, NASA/USGS; Sentinel-2, ESA. Agua: JRC. Relieve: NASA SRTM y NOAA. Ilustraciones de CaribeSat."
 escenas:
   - voz: "¿Por qué Mompox parece detenida en el tiempo? La respuesta está en el río, y se ve desde el espacio."
     min_dur: 6.5
@@ -28,6 +29,9 @@ escenas:
       nombre: "Mompox"
       zoom: 4
       credito: "Relieve: NASA SRTM · NOAA"
+  - voz: "Mompox nació en 1540 a orillas del Magdalena. Por este río subía la carga entre Cartagena y el interior del país, y Mompox era uno de sus puertos clave."
+    min_dur: 8
+    visual: {tipo: barco_rio, marca_tiempo: "Fundada en 1540", titular: ["Un puerto", "clave del río"]}
   - voz: "Aquí el río Magdalena se parte en dos. Mompox quedó en el brazo delgado. Con los años, el agua y los barcos se fueron por el otro, el brazo de Loba."
     visual:
       tipo: satelite_real
@@ -40,11 +44,14 @@ escenas:
       etiquetas: [{texto: "Mompox", x: 0.46, y: 0.24}, {texto: "Brazo de Mompox", x: 0.72, y: 0.43}, {texto: "Brazo de Loba", x: 0.3, y: 0.76}]
   - voz: "Según Cormagdalena, los pueblos de ese brazo esperaron más de cien años para volver a navegarlo."
     visual: {tipo: medida, valor: 100, unidad: "años", etiqueta: "sin poder navegar el brazo de Mompox", titular: ["Más de", "un siglo"]}
-  - voz: "Sin el comercio del río, Mompox dejó de cambiar. Nadie tumbó sus casas coloniales, y por eso siguen en pie."
+  - voz: "Sin el comercio del río, Mompox dejó de cambiar. Nadie tumbó sus casas con balcones ni sus iglesias frente al río, y por eso siguen en pie."
+    min_dur: 7
+    visual: {tipo: pueblo_colonial, titular: ["La ciudad", "que no cambió"]}
+  - voz: "Y así se ve hoy su centro histórico desde el espacio, pegadito al río."
     visual:
       tipo: satelite_real
       modo: pasar
-      titular: ["La ciudad", "que no cambió"]
+      titular: ["Así se ve", "desde el espacio"]
       credito: "Sentinel-2 · ESA"
       mostrar_construido: false
       fotos: {2020: out/cuadros/mompox_centro/rgb_2020.png}

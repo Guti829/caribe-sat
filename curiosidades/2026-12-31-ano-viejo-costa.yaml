@@ -4,11 +4,12 @@ gancho: "¿Cómo se despide el año en la Costa?"
 sorpresa: "La canción «El año viejo», la que suena cada 31, la compuso Crescencio Salcedo, un campesino de Palomino, Bolívar, que no sabía leer ni escribir."
 sorpresa_voz: "Y un dato sorpresa: la canción El año viejo, la que suena en todas partes cada 31, la compuso un campesino de Palomino, Bolívar, que no sabía leer ni escribir: Crescencio Salcedo."
 estilo: vector
+fondo: fiesta
 aprobado: false
 publicar_desde: 2026-12-31
-descripcion: "En barrios de Barranquilla, Cartagena, Santa Marta y Sahagún, la noche del 31 tiene protagonista: el muñeco de año viejo, que se prende a la medianoche entre pitos, matracas y música."
+descripcion: "Un recorrido por las capitales de la Costa para despedir el año. En muchos barrios, la noche del 31 tiene protagonista: el muñeco de año viejo, que se prende a la medianoche entre pitos, matracas y música."
 pregunta: "¿En tu barrio queman año viejo?"
-hashtags: ["#AñoViejo", "#FinDeAño", "#CostaCaribe", "#Barranquilla", "#CaribeColombiano"]
+hashtags: ["#AñoViejo", "#FinDeAño", "#CostaCaribe", "#Barranquilla", "#Cartagena", "#SantaMarta", "#Sincelejo", "#CaribeColombiano"]
 fuentes:
   - nombre: "El Heraldo, 31 de diciembre de 2018: muñecos de año viejo en Barranquilla, Cartagena, Santa Marta y Sahagún"
     url: "https://www.elheraldo.co/barranquilla/2018/12/31/munecos-de-ano-viejo-se-resisten-a-desaparecer-583285/"
@@ -18,21 +19,27 @@ fuentes:
     url: "https://www.eltiempo.com/cultura/gente/esta-es-la-historia-detras-de-la-nostalgica-cancion-de-el-ano-viejo-833296"
 creditos: "Relieve: NASA SRTM y NOAA. Ilustraciones de CaribeSat."
 escenas:
-  - voz: "¿Cómo se despide el año en la Costa? En barrios de Barranquilla, Cartagena, Santa Marta y Sahagún, la noche del 31 tiene un protagonista."
-    min_dur: 6.5
+  - voz: "¿Cómo se despide el año en la Costa? Vamos de capital en capital: Barranquilla, Cartagena, Santa Marta, Riohacha, Valledupar, Montería, Sincelejo y San Andrés."
+    min_dur: 9
     visual:
       tipo: mapa_3d
       relieve: out/cuadros/riohacha
-      lon: -74.9
+      lon: -74.4
       lat: 10.15
-      zoom: 1.5
+      zoom: 1.7
       credito: "Relieve: NASA SRTM · NOAA"
+      titular: ["¿Cómo se despide", "el año en la Costa?"]
       puntos:
-        - {lon: -74.80, lat: 10.96, nombre: "Barranquilla"}
-        - {lon: -75.51, lat: 10.40, nombre: "Cartagena"}
-        - {lon: -74.20, lat: 11.24, nombre: "Santa Marta"}
-        - {lon: -75.44, lat: 8.95, nombre: "Sahagún"}
-  - voz: "El muñeco de año viejo. Se hace con ropa vieja rellena de aserrín, y muchas veces lo arman entre vecinos."
+        - {lon: -74.80, lat: 10.96, nombre: "Barranquilla", t: 4.0, alto: 60, dx: -70}
+        - {lon: -75.51, lat: 10.40, nombre: "Cartagena", t: 5.2, alto: 70}
+        - {lon: -74.20, lat: 11.24, nombre: "Santa Marta", t: 6.2, alto: 125, dx: 40}
+        - {lon: -72.91, lat: 11.54, nombre: "Riohacha", t: 7.5, alto: 70}
+        - {lon: -73.25, lat: 10.46, nombre: "Valledupar", t: 8.3, alto: 80}
+        - {lon: -75.88, lat: 8.75, nombre: "Montería", t: 9.9, alto: 70}
+        - {lon: -75.40, lat: 9.30, nombre: "Sincelejo", t: 11.1, alto: 90}
+        - {lon: -81.70, lat: 12.58, nombre: "San Andrés", t: 12.2, recuadro: true}
+  - voz: "En muchos barrios, la noche del 31 tiene un protagonista: el muñeco de año viejo. Se hace con ropa vieja rellena de aserrín, y muchas veces lo arman entre vecinos."
+    min_dur: 7
     visual: {tipo: muneco, letrero: "2026", titular: ["El muñeco de", "año viejo"]}
   - voz: "A la medianoche se prende, entre pitos, matracas y música, para despedir lo malo del año que se va."
     min_dur: 5.5

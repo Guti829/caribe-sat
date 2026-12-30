@@ -113,7 +113,22 @@ class _Prueba:
         return np.zeros(int(seg * SR), dtype=np.float32)
 
 
-MOTORES = {"piper": _Piper, "elevenlabs": _ElevenLabs, "prueba": _Prueba}
+class _Archivos:
+    """Narración ya grabada: cfg["audios"] = {texto de la frase: ruta del mp3 o wav}. Sirve para usar
+    audios hechos fuera del pipeline (por ejemplo, en ElevenLabs desde su web)."""
+    def __init__(self, cfg):
+        self.audios = {k.strip(): v for k, v in (cfg.get("audios") or {}).items()}
+
+    def __call__(self, texto: str) -> np.ndarray:
+        ruta = self.audios.get(texto.strip())
+        if not ruta:
+            raise KeyError(f"No hay audio grabado para: {texto!r}")
+        pcm = subprocess.run([_ffmpeg(), "-loglevel", "error", "-i", str(ruta), "-f", "s16le", "-ac", "1",
+                              "-ar", str(SR), "pipe:1"], capture_output=True, check=True).stdout
+        return _a_float(pcm, SR)
+
+
+MOTORES = {"piper": _Piper, "elevenlabs": _ElevenLabs, "prueba": _Prueba, "archivos": _Archivos}
 usado = None          # motor con el que se narró el último reel (para el crédito)
 
 
