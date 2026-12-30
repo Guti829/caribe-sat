@@ -304,3 +304,23 @@ regiones_curiosidades:
     metrica: urbano
     anio_inicio: 1990
     paso_anios: 2
+  - id: mompox_rio
+    nombre: Mompox y los brazos del Magdalena
+    grupo: Ríos
+    tema: El río que se fue
+    bbox: [-74.85, 8.85, -73.95, 9.45]
+    sensor: landsat
+    capa_video: rgb
+    metrica: agua
+    anio_inicio: 1990
+    paso_anios: 2
+  - id: mompox_centro
+    nombre: Centro histórico de Mompox
+    grupo: Ríos
+    tema: El río que se fue
+    bbox: [-74.455, 9.215, -74.405, 9.255]
+    sensor: sentinel2
+    capa_video: rgb
+    metrica: urbano
+    anio_inicio: 2017
+    paso_anios: 1
