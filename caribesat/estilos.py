@@ -165,6 +165,9 @@ def _medida(img, v, t, dur, estilo, hay_dibujo=False):
             d.line([(xx, y_lin - 34), (xx, y_lin + 34)], fill=col, width=8)
     f = (P.fuente(150) if hay_dibujo else P.fuente(240)) if estilo == "plano" else V.fuente(150 if hay_dibujo else 240)
     texto = f"{num(valor * p, dec)} {v.get('unidad', '')}".strip()
+    final = f"{num(valor, dec)} {v.get('unidad', '')}".strip()
+    while d.textlength(final, font=f) > 940 and f.size > 90:      # que el número quepa en la pantalla
+        f = (P.fuente if estilo == "plano" else V.fuente)(f.size - 10)
     y_num = y_lin - (110 if hay_dibujo else 190)
     if p > 0:
         d.text((546, y_num + 8), texto, font=f, fill=(0, 0, 0, 140), anchor="mm")

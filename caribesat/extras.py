@@ -459,6 +459,11 @@ def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, 
             ov.putalpha(a)
             capa.alpha_composite(ov)
         titulo_izq, titulo_der = str(anio_vis), v.get("leyenda", "")
+    if v.get("capa"):                                           # una capa con su propio color (por ejemplo, ríos)
+        cap = foto(v["capa"]).copy()
+        ap = ease(min(1, max(0, (t - 0.8) / 0.8))) * (0.8 + 0.2 * math.sin(t * 3))
+        cap.putalpha(cap.getchannel("A").point(lambda a: int(a * ap)))
+        capa.alpha_composite(cap)
     if v.get("limite"):                                         # límites (por ejemplo, municipios) encima
         from PIL import ImageFilter
         a_lim = foto(v["limite"]).getchannel("A").filter(ImageFilter.MaxFilter(5))
