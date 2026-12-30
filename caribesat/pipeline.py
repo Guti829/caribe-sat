@@ -172,12 +172,21 @@ def construir_clima_mes(cfg) -> dict | None:
             "etiquetas": ["clima", "Caribe", "Colombia", "lluvia"]}
 
 
-def construir_curiosidad(cfg, c) -> dict:
-    from . import curiosidad, guion
-    res = curiosidad.construir(c, OUT_DIR / "curiosidades", cfg["narracion"])
+def construir_curiosidad(cfg, c, estilo=None) -> dict:
+    """estilo: plano o vector (se alternan reel a reel); 'clasico' usa el diseño anterior."""
+    from . import curiosidad, estilos, guion
+    estilo = estilo or c.get("estilo") or cfg.get("reels", {}).get("estilos", ["plano"])[0]
+    if c.get("serie") and not c.get("episodio"):
+        from . import turnos
+        c["episodio"] = turnos.siguiente_episodio(c["serie"], turnos.leer_registro())
+    if estilo == "clasico":
+        res = curiosidad.construir(c, OUT_DIR / "curiosidades", cfg["narracion"])
+        res["estilo"] = "clasico"
+    else:
+        res = estilos.construir(c, OUT_DIR / "curiosidades", cfg["narracion"], estilo)
     texto = guion.texto_curiosidad(c)
     res["mp4"].with_suffix(".txt").write_text(texto, encoding="utf-8")
-    return {**res, "texto": texto, "titulo": f"{c['titulo']} #Shorts",
+    return {**res, "texto": texto, "titulo": f"{c.get('gancho') or c['titulo']} #Shorts",
             "etiquetas": ["ciencia", "tecnología", "curiosidades"] + c.get("etiquetas", [])}
 
 
@@ -200,8 +209,11 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
     if tipo == "curiosidad":
         c = turnos.siguiente_curiosidad(reg)
         if c:
-            pieza = construir_curiosidad(cfg, c)
+            pieza = construir_curiosidad(cfg, c, turnos.siguiente_estilo(cfg, reg))
             entrada["id"] = c["id"]
+            entrada["estilo"] = pieza["estilo"]
+            if c.get("serie"):
+                entrada["serie"], entrada["episodio"] = c["serie"], c["episodio"]
         else:
             print("::notice title=Sin curiosidad aprobada::Sale un lugar del catálogo en su lugar.")
             tipo = entrada["tipo"] = "catalogo"
@@ -241,10 +253,103 @@ def cmd_turno(cfg, fecha=None, tipo=None, publicar=False):
         raise SystemExit("No se publicó en ninguna plataforma: " + " | ".join(res["errores"]))
 
 
-def cmd_curiosidad(cfg, archivo):
+def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1, relieve: str = "",
+                municipios: str = ""):
+    """Baja las imágenes de satélite reales de una región para usarlas en una curiosidad:
+    out/cuadros/<region>/rgb_<año>.png (compuesto anual Landsat o Sentinel-2 en color real) y
+    ghsl_<año>.png (lo construido según el GHSL, en naranja y transparente, épocas de 5 años)."""
+    import io
+    import ee
+    import requests
+    from PIL import Image
+    from . import imagery
+    r = get_region(cfg, region_id)
+    geom = bbox_geom(r["bbox"])
+    out = OUT_DIR / "cuadros" / r["id"]
+    out.mkdir(parents=True, exist_ok=True)
+
+    def bajar(img, nombre):
+        # misma proyección para todas, así las capas quedan alineadas (el GHSL viene en Mollweide)
+        for intento in (1, 2):
+            try:
+                url = img.getThumbURL({"region": geom, "dimensions": ancho, "format": "png", "crs": "EPSG:3857"})
+                resp = requests.get(url, timeout=300)
+                if not resp.ok:
+                    raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
+                Image.open(io.BytesIO(resp.content)).save(out / nombre)
+                print(f"  {nombre}")
+                return
+            except Exception as e:      # una imagen que falla no tumba las demás
+                print(f"::warning title={nombre} (intento {intento})::{type(e).__name__}: {str(e)[:200]}")
+
+    for anio in [int(a) for a in anios.split(",") if a.strip()]:
+        # tres años alrededor del año pedido, para tapar los huecos de nubes de los satélites viejos
+        ini, fin = f"{anio - ventana}-01-01", f"{anio + ventana + 1}-01-01"
+        col_ = imagery.sentinel2(geom, ini, fin) if r["sensor"] == "sentinel2" else imagery.landsat(geom, ini, fin)
+        comp, n = col_.median().clip(geom), col_.size()
+        if n.getInfo() == 0:
+            print(f"  {anio}: sin escenas")
+            continue
+        bajar(imagery.visualized(comp, "rgb"), f"rgb_{anio}.png")
+    if relieve:
+        # mapa de relieve de una zona amplia (por defecto el Caribe colombiano) para el mapa 3D del inicio:
+        # elevación en tierra, profundidad en el mar, sombreado, y bordes del país y los departamentos
+        o, s_, e, n_ = [float(x) for x in relieve.split(",")]
+        zona = ee.Geometry.Rectangle([o, s_, e, n_], geodesic=False)
+        srtm = ee.Image("USGS/SRTMGL1_003").select("elevation")
+        etopo = ee.Image("NOAA/NGDC/ETOPO1").select("bedrock")
+        tierra = srtm.unmask(0).max(0)
+
+        def bajar_zona(img, nombre, dims=1400):
+            for intento in (1, 2):
+                try:
+                    url = img.getThumbURL({"region": zona, "dimensions": dims, "format": "png", "crs": "EPSG:3857"})
+                    resp = requests.get(url, timeout=300)
+                    if not resp.ok:
+                        raise RuntimeError(f"Earth Engine {resp.status_code}: {resp.text[:300]}")
+                    Image.open(io.BytesIO(resp.content)).save(out / nombre)
+                    print(f"  {nombre}")
+                    return
+                except Exception as ex:
+                    print(f"::warning title={nombre} (intento {intento})::{type(ex).__name__}: {str(ex)[:200]}")
+        bajar_zona(tierra.visualize(min=0, max=3500), "relieve_altura.png")
+        bajar_zona(etopo.visualize(min=-4500, max=0), "relieve_mar.png")
+        bajar_zona(ee.Terrain.hillshade(srtm.unmask(0), 315, 35).visualize(min=0, max=255), "relieve_sombra.png")
+        bajar_zona(srtm.unmask(-1).gt(0).Or(etopo.gt(0)).visualize(min=0, max=1), "relieve_tierra.png")
+        pais = ee.FeatureCollection("USDOS/LSIB_SIMPLE/2017").filter(ee.Filter.eq("country_na", "Colombia"))
+        deptos = ee.FeatureCollection("FAO/GAUL/2015/level1").filter(ee.Filter.eq("ADM0_NAME", "Colombia"))
+        bajar_zona(ee.Image().byte().paint(pais, 1, 3).selfMask().visualize(palette=["ffffff"]), "relieve_pais.png")
+        bajar_zona(ee.Image().byte().paint(deptos, 1, 1).selfMask().visualize(palette=["ffffff"]), "relieve_deptos.png")
+        import json as _json
+        (out / "relieve.json").write_text(_json.dumps({"bbox": [o, s_, e, n_], "crs": "EPSG:3857"}))
+    municipios = municipios or ",".join(r.get("municipios", []))
+    if municipios:
+        # km² construidos (GHSL) dentro de cada municipio, y sus límites dibujados, para comparar ciudades
+        import json as _json
+        from .timelapse import ghsl_built_km2
+        gaul = ee.FeatureCollection("FAO/GAUL/2015/level2").filter(ee.Filter.eq("ADM0_NAME", "Colombia"))
+        series = {}
+        for nombre in [m.strip() for m in municipios.split(",") if m.strip()]:
+            fc = gaul.filter(ee.Filter.eq("ADM2_NAME", nombre))
+            info = fc.aggregate_array("ADM1_NAME").getInfo()
+            print(f"  municipio {nombre}: {info}")
+            if not info:
+                continue
+            series[nombre] = {"departamento": info, "km2": ghsl_built_km2(fc.geometry())}
+        (out / "municipios.json").write_text(_json.dumps(series, ensure_ascii=False, indent=1))
+        lim = gaul.filterBounds(geom)
+        bajar(ee.Image().byte().paint(lim, 1, 3).selfMask().visualize(palette=["ffffff"]), "limites.png")
+    col = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").select("built_surface")
+    for anio in range(1975, 2021, 5):
+        img = col.filterDate(f"{anio}-01-01", f"{anio + 1}-01-01").first()
+        built = img.gt(1500).selfMask().clip(geom)        # celdas de 100 m con más del 15 % construido
+        bajar(built.visualize(palette=["ff8c32"], opacity=1), f"ghsl_{anio}.png")
+
+
+def cmd_curiosidad(cfg, archivo, estilo=None):
     from . import curiosidad
     c = curiosidad.cargar(archivo)
-    pieza = construir_curiosidad(cfg, c)
+    pieza = construir_curiosidad(cfg, c, estilo)
     print(f"  Curiosidad lista: {pieza['mp4']}")
 
 
@@ -266,9 +371,16 @@ def main():
     t.add_argument("--publicar", action="store_true")
     cu = sub.add_parser("curiosidad")
     cu.add_argument("--archivo", required=True)
+    cu.add_argument("--estilo", choices=["plano", "vector", "clasico"])
     ad = sub.add_parser("adivina")
     ad.add_argument("--region", required=True)
     sub.add_parser("clima-mes")
+    cd = sub.add_parser("cuadros", help="imágenes reales de una región para una curiosidad")
+    cd.add_argument("--region", required=True)
+    cd.add_argument("--anios", default="1990,1995,2000,2005,2010,2015,2020,2024")
+    cd.add_argument("--relieve", default="-77.6,7.6,-70.9,12.7",
+                    help="oeste,sur,este,norte de la zona del mapa 3D del inicio; vacío para no bajarlo")
+    cd.add_argument("--municipios", default="", help="municipios (GAUL) para medir km² construidos, separados por coma")
     args = p.parse_args()
 
     cfg = load_config()
@@ -285,7 +397,7 @@ def main():
 
 def _run(args, cfg):
     if args.cmd == "curiosidad":       # no necesita Earth Engine
-        cmd_curiosidad(cfg, args.archivo)
+        cmd_curiosidad(cfg, args.archivo, args.estilo)
         return
     init_ee()
     if args.cmd == "turno":
@@ -296,6 +408,8 @@ def _run(args, cfg):
         print((construir_clima_mes(cfg) or {}).get("mp4", "Sin datos de lluvia suficientes"))
     elif args.cmd == "series":
         cmd_series(cfg, args.region)
+    elif args.cmd == "cuadros":
+        cmd_cuadros(cfg, args.region, args.anios, relieve=args.relieve, municipios=args.municipios)
     elif args.cmd == "video":
         cmd_video(cfg, args.region, args.upload)
     elif args.cmd == "reels":

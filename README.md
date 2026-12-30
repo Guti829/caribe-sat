@@ -82,6 +82,7 @@ al lugar, cifra que cuenta, cierre con pregunta). Todo se genera con código, si
 | Archivo | Qué hace |
 |---|---|
 | `caribesat/voz.py` | Narración con Piper (gratis), ElevenLabs (opcional) o silencio de prueba |
+| `caribesat/alinear.py` | Tiempo de cada palabra para los subtítulos, con Whisper |
 | `caribesat/guion.py` | Guion de cada región a partir de sus cifras; textos de publicación |
 | `caribesat/animado.py` | Motor de escenas, subtítulos y mezcla de voz con la música original |
 | `caribesat/reel.py` | Reels "Así cambió", "¿Adivinas dónde es?" y "El Caribe este mes" |
@@ -96,6 +97,26 @@ al lugar, cifra que cuenta, cierre con pregunta). Todo se genera con código, si
 `max_caracteres_reel` (650) también va con Piper, para que los 10.000 caracteres del plan gratis alcancen
 para unos 15 reels al mes. Con el plan gratis el título lleva "Voz: elevenlabs.io".
 Para probar sin voz: `CARIBESAT_VOZ=prueba python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml`.
+
+**Dos estilos que se alternan.** Las curiosidades salen una vez en estilo `plano` (dibujos técnicos
+azules que se trazan solos y luego se colorean, `caribesat/plano.py`) y la siguiente en estilo `vector`
+(ilustración plana con cielo de noche y mar del Caribe, `caribesat/vector.py`); el orden está en
+`config.yaml` → `reels.estilos` y el registro guarda cuál salió. Las letras Nunito y Poppins (licencia
+OFL) las baja `python -m caribesat.tipografias` en cada proceso. Para probar uno:
+`python -m caribesat.pipeline curiosidad --archivo curiosidades/ejemplo-landsat.yaml --estilo vector`.
+Cada curiosidad puede llevar `serie` (etiqueta con número de episodio automático), `gancho` (la pregunta o
+"esto es lo que pasa cuando…" que abre el reel), `sorpresa` (un dato sorpresa antes del cierre) y escenas
+`corte` (pieza abierta con capas, flechas y etiquetas) y `medida` (número con su línea de medida). Las
+palabras clave de los subtítulos salen sobre un recuadro de color.
+También hay escenas `recorrido` (la idea contada como un camino con paradas numeradas que un punto
+recorre), la clave `paso` (tarjeta "2/4 Captura" que se llena paso a paso) y la mascota de CaribeSat,
+un satélite pequeño con cara (`caribesat/extras.py`): con `mascota: true` se sorprende con el dato
+sorpresa y se despide en el cierre, y en una escena puede preguntar "¿Y si…?" en un globo.
+
+**Subtítulos con Whisper.** Con `narracion.subtitulos: whisper`, faster-whisper (licencia MIT) escucha la
+voz ya narrada y toma el tiempo real de cada palabra, así el subtítulo sale justo cuando suena; el texto
+sigue siendo el del guion. El modelo `base` se descarga la primera vez y queda en caché. Si no está
+instalado, los tiempos se reparten según el largo de cada palabra (`subtitulos: proporcional`).
 
 **Curiosidades.** Cada archivo de `curiosidades/` es un reel (ver `PLANTILLA.yaml`). Solo salen los que
 tienen `aprobado: true`. Si en un turno de curiosidad no hay ninguna aprobada, sale un lugar del catálogo.

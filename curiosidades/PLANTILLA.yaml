@@ -2,6 +2,12 @@
 # Copia este archivo como AAAA-MM-DD-tema.yaml. El proceso publica, en cada turno de curiosidad,
 # la primera aprobada (aprobado: true) que todavía no se haya publicado, en orden de nombre.
 titulo: "Título corto del reel"
+gancho: "¿La pregunta que la gente busca?"   # opcional: abre el reel y el texto de la publicación
+serie: "Caribe por dentro"   # opcional: etiqueta de serie con número de episodio automático
+sorpresa: "Dato corto que sorprende, con su fuente abajo."   # opcional: sale justo antes del cierre
+mascota: true              # opcional: el satélite de CaribeSat se sorprende con el dato y se despide
+# Ritmo: la primera voz es el gancho ("Esto es lo que pasa cuando…" o la pregunta que la gente busca),
+# luego la vista por dentro (corte con flechas o medida) y al final el dato sorpresa.
 aprobado: false            # cámbialo a true solo cuando hayas leído y aprobado el guion
 publicar_desde: 2027-01-08 # opcional: no sale antes de esta fecha
 descripcion: "Texto de la publicación en una o dos frases, con las palabras que la gente busca."
@@ -11,9 +17,19 @@ fuentes:                   # cada dato del guion tiene que salir de aquí
   - nombre: "Nombre de la fuente"
     url: "https://..."
 creditos: "NASA"           # quién hizo las imágenes usadas
+# Los reels de curiosidades alternan dos estilos (config.yaml -> reels.estilos): "plano", con dibujos
+# técnicos que se trazan solos, y "vector", con ilustración plana. Para fijar uno: estilo: plano
+# Claves opcionales en cada visual:
+#   titular: ["Primera línea", "línea clave"]   la segunda sale en color (verde con verde: true)
+#   dibujo: tierra | satelite | cohete | calendario | reciclar | avion   (calendario usa mes y dia)
+#   (las palabras clave de los subtítulos salen sobre un recuadro de color)
+#   pildora: "VUELO 16"   fecha: "21 de diciembre"   lugar: "Starbase, Texas"   (estilo vector)
+#   paso: "Captura"   tarjeta "2/4 Captura" que se llena paso a paso; el total son las escenas con paso
+#   mascota: {expresion: feliz | sorprendida | pensando | guino, lado: derecha | izquierda, dice: "¿Y si…?"}
+# Idea "¿Y si…?": la mascota abre con una pregunta absurda en su globo y el reel explica la ciencia.
 escenas:                   # 3 a 5 escenas; cada una con lo que dice la voz y lo que se ve
   - voz: "Gancho con la pregunta que la gente está buscando."
-    visual: {tipo: titulo, texto: "¿Sabías que...?"}
+    visual: {tipo: titulo, texto: "¿Sabías que...?", dibujo: tierra}
   - voz: "Primer dato, con su cifra."
     visual: {tipo: cifra, valor: 99, unidad: "minutos", etiqueta: "lo que tarda en dar una vuelta"}
   - voz: "Segundo dato."
@@ -22,4 +38,10 @@ escenas:                   # 3 a 5 escenas; cada una con lo que dice la voz y lo
     visual: {tipo: lista, items: ["Punto uno", "Punto dos", "Punto tres"]}
   - voz: "Comparación."
     visual: {tipo: comparacion, unidad: "km", items: [{etiqueta: "A", valor: 10}, {etiqueta: "B", valor: 25}]}
+  - voz: "Cómo es por dentro."   # corte: capas de abajo hacia arriba; flechas: dentro, fuera o arriba
+    visual: {tipo: corte, capas: [{nombre: "Base"}, {nombre: "Refuerzo"}], flechas: dentro, agua: true}
+  - voz: "Cuánto mide."
+    visual: {tipo: medida, valor: 9, unidad: "m", etiqueta: "de punta a punta"}
+  - voz: "El camino de principio a fin."   # recorrido: 2 a 5 paradas, un punto las recorre en orden
+    visual: {tipo: recorrido, paradas: ["El satélite", "La antena", "El servidor", "Tu celular"], paso: "Viaje"}
 cierre_voz: "¿Pregunta final? Cuéntanos en los comentarios."

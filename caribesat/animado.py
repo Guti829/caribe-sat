@@ -100,7 +100,7 @@ def render(escenas: list[Escena], out_path: Path, ncfg: dict, voz=None, volumen_
     voz = voz or V.motor(ncfg, caracteres)
     try:
         for e in escenas:
-            e.narr = V.narrar(e.frases, voz) if e.frases else []
+            e.narr = V.narrar(e.frases, voz, ncfg) if e.frases else []
     except Exception as err:
         if V.usado != "elevenlabs":
             raise
@@ -108,7 +108,7 @@ def render(escenas: list[Escena], out_path: Path, ncfg: dict, voz=None, volumen_
         voz = V.MOTORES["piper"](ncfg)
         V.usado = "piper"
         for e in escenas:
-            e.narr = V.narrar(e.frases, voz) if e.frases else []
+            e.narr = V.narrar(e.frases, voz, ncfg) if e.frases else []
     for e in escenas:
         e.dur = max(e.min_dur, sum(f["dur"] for f in e.narr))
     total = sum(e.dur for e in escenas)

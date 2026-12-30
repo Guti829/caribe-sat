@@ -1,20 +1,25 @@
 # Ejemplo listo para probar el formato. No se publica hasta que cambies aprobado a true.
 titulo: "El satélite que vigila el Caribe desde 1972"
 aprobado: false
+serie: "Ojos sobre el Caribe"   # el número de episodio se pone solo
+gancho: "¿Cómo ve un satélite al Caribe desde el espacio?"
+sorpresa: "Desde 2008, cualquier persona del mundo puede descargar gratis las imágenes de Landsat."
 descripcion: "Landsat 9 da una vuelta a la Tierra cada 99 minutos y vuelve a pasar por el mismo sitio cada 16 días. Con sus imágenes armamos los reels de CaribeSat."
 pregunta: "¿Qué lugar del Caribe quieres ver desde el espacio?"
 hashtags: ["#Landsat", "#Satélites", "#Ciencia", "#CaribeColombiano"]
 fuentes:
   - nombre: "USGS, Landsat 9"
     url: "https://www.usgs.gov/landsat-missions/landsat-9"
+  - nombre: "USGS, quince años de datos abiertos de Landsat"
+    url: "https://www.usgs.gov/landsat-missions/news/fifteen-years-open-data-allows-advancements-landsat-use-and-research"
 creditos: "Gráficos de CaribeSat"
 escenas:
   - voz: "¿Sabías que un satélite le da la vuelta a la Tierra en menos de dos horas?"
-    visual: {tipo: titulo, texto: "Una vuelta a la Tierra en 99 minutos"}
+    visual: {tipo: titulo, texto: "Una vuelta a la Tierra en 99 minutos", dibujo: tierra}
   - voz: "Landsat 9 vuela a 705 kilómetros de altura y completa una órbita cada 99 minutos."
-    visual: {tipo: cifra, valor: 705, unidad: "kilómetros", etiqueta: "de altura"}
+    visual: {tipo: medida, valor: 705, unidad: "km", etiqueta: "de altura sobre el mar", titular: ["Landsat 9 vuela a", "705 km de altura"]}
   - voz: "Cada 16 días vuelve a pasar por el mismo lugar, así que puede ver cómo cambia."
-    visual: {tipo: cifra, valor: 16, unidad: "días", etiqueta: "para volver al mismo sitio"}
+    visual: {tipo: titulo, texto: "Vuelve al mismo lugar cada 16 días", dibujo: calendario, mes: dic, dia: 16, titular: ["Vuelve al mismo lugar", "cada 16 días"]}
   - voz: "Los satélites Landsat toman imágenes desde 1972. Con ellas vemos cómo crecen nuestras ciudades."
-    visual: {tipo: lista, items: ["Desde 1972", "A 705 km de altura", "Una vuelta cada 99 minutos", "Vuelve cada 16 días"]}
+    visual: {tipo: lista, items: ["Desde 1972", "A 705 km de altura", "Una vuelta cada 99 minutos", "Vuelve cada 16 días"], titular: ["Imágenes del Caribe", "desde 1972"]}
 cierre_voz: "¿Qué lugar del Caribe quieres ver desde el espacio? Cuéntanos en los comentarios."

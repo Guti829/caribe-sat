@@ -1,0 +1,55 @@
+# Curiosidad: dónde termina Barranquilla y empieza Soledad, vistas desde el espacio.
+# Imágenes reales: python -m caribesat.pipeline cuadros --region soledad_barranquilla (o la rama imagenes/soledad_barranquilla)
+# Relieve del mapa 3D: python -m caribesat.pipeline cuadros --region riohacha (por defecto baja el relieve del Caribe)
+# Cifras de Soledad: GHSL dentro del municipio (FAO GAUL 2015), out/cuadros/soledad_barranquilla/municipios.json
+titulo: "¿Dónde termina Barranquilla y empieza Soledad?"
+gancho: "¿Dónde termina Barranquilla y empieza Soledad?"
+sorpresa: "Simón Bolívar celebró su último cumpleaños en Soledad. Pasó allí 34 días en 1830, en una casa que hoy es museo."
+sorpresa_voz: "Y un dato sorpresa: Simón Bolívar celebró su último cumpleaños en Soledad. Pasó allí 34 días en 1830, en una casa que hoy es museo."
+estilo: vector
+aprobado: false
+descripcion: "Desde el espacio no se ve dónde termina Barranquilla y empieza Soledad: las calles siguen de un lado al otro. Dentro de Soledad, lo construido pasó de 4,6 km² en 1990 a 9,4 km² en 2020, más del doble."
+pregunta: "¿Tú de qué lado vives?"
+hashtags: ["#Soledad", "#Barranquilla", "#Atlántico", "#CaribeColombiano", "#Satélites"]
+fuentes:
+  - nombre: "JRC GHSL P2023A, superficie construida (Google Earth Engine)"
+    url: "https://developers.google.com/earth-engine/datasets/catalog/JRC_GHSL_P2023A_GHS_BUILT_S"
+  - nombre: "Landsat 5, 7, 8 y 9 (USGS), en Google Earth Engine"
+    url: "https://developers.google.com/earth-engine/datasets/catalog/landsat"
+  - nombre: "Límites municipales: FAO GAUL 2015"
+    url: "https://developers.google.com/earth-engine/datasets/catalog/FAO_GAUL_2015_level2"
+  - nombre: "El Heraldo, 13 de noviembre de 2019: Bolívar se hospedó en Soledad del 4 de octubre al 7 de noviembre de 1830 y celebró allí su último cumpleaños"
+    url: "https://www.elheraldo.co/atlantico/2019/11/13/tres-museos-restaurados-abriran-sus-puertas-en-el-atlantico-680115/"
+creditos: "Imágenes: Landsat, NASA/USGS. Relieve: NASA SRTM y NOAA. Datos: JRC GHSL, FAO GAUL."
+escenas:
+  - voz: "¿Dónde termina Barranquilla y empieza Soledad? Vamos a mirarlo desde el espacio."
+    min_dur: 6.5
+    visual:
+      tipo: mapa_3d
+      relieve: out/cuadros/riohacha
+      lon: -74.77
+      lat: 10.92
+      nombre: "Soledad"
+      zoom: 4
+      credito: "Relieve: NASA SRTM · NOAA"
+  - voz: "La línea blanca es el límite. Arriba, Barranquilla. Abajo, Soledad. Y las calles siguen de un lado al otro, sin cortarse."
+    visual:
+      tipo: satelite_real
+      modo: pasar
+      titular: ["Una sola", "mancha urbana"]
+      credito: "Landsat · NASA/USGS · límite: FAO GAUL"
+      mostrar_construido: false
+      fotos: {2024: out/cuadros/soledad_barranquilla/rgb_2024.png}
+      limite: out/cuadros/soledad_barranquilla/limites.png
+      etiquetas: [{texto: "Barranquilla", x: 0.3, y: 0.1}, {texto: "Soledad", x: 0.55, y: 0.6}]
+  - voz: "En naranja, lo construido. Dentro de Soledad pasó de 4,6 kilómetros cuadrados en 1990 a 9,4 en 2020. Más del doble."
+    visual:
+      tipo: satelite_real
+      modo: pasar
+      titular: ["Soledad,", "más del doble"]
+      leyenda: "Construido"
+      credito: "Landsat · NASA/USGS · GHSL"
+      fotos: {1990: out/cuadros/soledad_barranquilla/rgb_1990.png, 2000: out/cuadros/soledad_barranquilla/rgb_2000.png, 2010: out/cuadros/soledad_barranquilla/rgb_2010.png, 2020: out/cuadros/soledad_barranquilla/rgb_2020.png}
+      construido: {1990: out/cuadros/soledad_barranquilla/ghsl_1990.png, 2000: out/cuadros/soledad_barranquilla/ghsl_2000.png, 2010: out/cuadros/soledad_barranquilla/ghsl_2010.png, 2020: out/cuadros/soledad_barranquilla/ghsl_2020.png}
+      limite: out/cuadros/soledad_barranquilla/limites.png
+cierre_voz: "¿Y tú, de qué lado vives? Cuéntanos en los comentarios."

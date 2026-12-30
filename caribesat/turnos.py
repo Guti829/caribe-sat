@@ -80,6 +80,20 @@ def del_catalogo(cfg, reg, tipo: str) -> dict:
     return min(regs, key=lambda r: (r["id"] in en_ig, ult.get(r["id"], ""), orden[r["id"]]))
 
 
+def siguiente_estilo(cfg, reg) -> str:
+    """Alterna los estilos de config.yaml (reels.estilos) entre una curiosidad y la siguiente."""
+    estilos = cfg.get("reels", {}).get("estilos", ["plano", "vector"])
+    usados = [x.get("estilo") for x in reg if x.get("tipo") == "curiosidad" and x.get("estilo") in estilos]
+    if not usados:
+        return estilos[0]
+    return estilos[(estilos.index(usados[-1]) + 1) % len(estilos)]
+
+
+def siguiente_episodio(serie: str, reg) -> int:
+    """Número del próximo episodio de una serie, según lo ya publicado."""
+    return 1 + sum(1 for x in reg if x.get("serie") == serie)
+
+
 def siguiente_curiosidad(reg):
     from .curiosidad import cola
     hechas = {x.get("id") for x in reg if x.get("tipo") == "curiosidad"}

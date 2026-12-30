@@ -1,0 +1,657 @@
+"""Piezas que sirven en los dos estilos (plano y vector):
+
+  contador   tarjeta "2/4 Captura" que se llena paso a paso, para curiosidades que explican un proceso
+  recorrido  la idea contada como un camino con paradas numeradas y un punto que lo recorre
+  mascota    el personaje de CaribeSat, un satélite pequeño con cara, que pregunta "¿y si…?",
+             se sorprende o piensa, con globo de diálogo
+
+Todas dibujan encima de la imagen (RGBA de 1080 x 1920) y solo dependen del tiempo de la escena.
+"""
+import math
+
+from PIL import Image, ImageDraw
+
+from . import plano as P
+from .plano import W, ease, salto
+
+AMARILLO = (250, 210, 70)
+OSCURO = (10, 16, 36)
+CLARO = (245, 247, 252)
+
+
+def _f(estilo, size, peso=None):
+    if estilo == "plano":
+        return P.fuente(size, peso or "Black")
+    from . import vector as V
+    return V.fuente(size, peso or "ExtraBold")
+
+
+def _curva(pts, n=24):
+    """Catmull-Rom por los puntos: un camino suave que pasa por todas las paradas."""
+    if len(pts) < 3:
+        return [(pts[0][0] + (pts[-1][0] - pts[0][0]) * k / n, pts[0][1] + (pts[-1][1] - pts[0][1]) * k / n)
+                for k in range(n + 1)]
+    ext = [pts[0]] + list(pts) + [pts[-1]]
+    out = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for k in range(n):
+            u = k / n
+            out.append(tuple(0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u ** 2
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u ** 3) for j in (0, 1)))
+    out.append(pts[-1])
+    return out
+
+
+def _largos(pts):
+    acc = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        acc.append(acc[-1] + math.dist(a, b))
+    return acc
+
+
+# ================================================================ contador de pasos
+def contador(img: Image.Image, paso: int, total: int, nombre: str, t: float, estilo: str, y=505):
+    """Tarjeta con el número grande ("2/4"), el nombre del paso y una fila de puntos que se llenan."""
+    p = salto(t / 0.45)
+    if p <= 0 or total < 1:
+        return img
+    d = ImageDraw.Draw(img)
+    fn = _f(estilo, 96)
+    ft = _f(estilo, 44)
+    fx = _f(estilo, 30, "SemiBold")
+    x0, x1 = 150, 930
+    yy = y + (1 - p) * 30
+    d.rounded_rectangle([x0, yy - 78, x1, yy + 78], radius=30, fill=OSCURO + (225,),
+                        outline=(255, 255, 255, 70), width=2)
+    # el número sube del paso anterior al actual
+    q = ease(min(1, max(0, (t - 0.25) / 0.35)))
+    xn = x0 + 40
+    if q < 1:
+        d.text((xn, yy - (q * 60)), str(paso - 1), font=fn, fill=CLARO + (int(255 * (1 - q)),), anchor="lm")
+    d.text((xn, yy + (1 - q) * 60), str(paso), font=fn, fill=CLARO + (int(255 * q),), anchor="lm")
+    wn = d.textlength(str(max(paso, 9)), font=fn)
+    d.text((xn + wn + 4, yy + 12), f"/{total}", font=ft, fill=(150, 165, 195, 255), anchor="lm")
+    xt = xn + wn + 110
+    d.text((xt, yy - 18), "PASO", font=fx, fill=AMARILLO + (255,), anchor="lm")
+    d.text((xt, yy + 24), nombre, font=ft, fill=CLARO + (255,), anchor="lm")
+    # puntos
+    sep = 34
+    xd = x1 - 40 - sep * (total - 1)
+    for k in range(total):
+        cx = xd + k * sep
+        lleno = k < paso - 1 or (k == paso - 1 and q >= 1)
+        r = 10 if k != paso - 1 else 10 + 4 * math.sin(min(1, q) * math.pi)
+        if lleno:
+            d.ellipse([cx - r, yy + 50 - r, cx + r, yy + 50 + r], fill=AMARILLO + (255,))
+        else:
+            d.ellipse([cx - 9, yy + 41, cx + 9, yy + 59], outline=(150, 165, 195, 255), width=3)
+    return img
+
+
+# ================================================================ recorrido
+def recorrido(img: Image.Image, paradas: list, t: float, dur: float, estilo: str, y0=700, y1=1350):
+    """Camino en zigzag con paradas numeradas. Un punto amarillo lo recorre y cada parada se
+    enciende al llegar, con su número y su nombre."""
+    n = max(2, min(5, len(paradas)))
+    paradas = paradas[:n]
+    pts = [(300 if i % 2 == 0 else 780, y0 + (y1 - y0) * i / (n - 1)) for i in range(n)]
+    camino = _curva(pts)
+    largos = _largos(camino)
+    total = largos[-1]
+    # índice del camino donde queda cada parada
+    idx_parada = [min(range(len(camino)), key=lambda j: math.dist(camino[j], pt)) for pt in pts]
+    viaje = ease(min(1, max(0, (t - 0.4) / max(0.5, dur * 0.78))))
+    recorrido_ = total * viaje
+    d = ImageDraw.Draw(img)
+    # camino de fondo punteado y tramo recorrido en color
+    for k in range(0, len(camino) - 1, 2):
+        d.line([camino[k], camino[k + 1]], fill=(255, 255, 255, 70), width=8)
+    col = AMARILLO if estilo == "vector" else P.CIAN
+    hecho = [pt for pt, l in zip(camino, largos) if l <= recorrido_]
+    if len(hecho) > 1:
+        d.line(hecho, fill=col + (255,), width=12, joint="curve")
+    # paradas
+    fnum = _f(estilo, 46)
+    fnom = _f(estilo, 44)
+    for i, (pt, j) in enumerate(zip(pts, idx_parada)):
+        llego = largos[j] <= recorrido_ + 1
+        t_llega = 0.4 + max(0.5, dur * 0.78) * (largos[j] / total if total else 0)
+        s = salto((t - t_llega) / 0.35) if llego else 0
+        r = 46
+        d.ellipse([pt[0] - r, pt[1] - r, pt[0] + r, pt[1] + r], fill=OSCURO + (235,),
+                  outline=(col if llego else (150, 165, 195)) + (255,), width=6)
+        if llego:
+            rr = r * (0.75 + 0.25 * s)
+            d.ellipse([pt[0] - rr, pt[1] - rr, pt[0] + rr, pt[1] + rr], fill=col + (255,))
+            d.text(pt, str(i + 1), font=fnum, fill=OSCURO + (255,), anchor="mm")
+        else:
+            d.text(pt, str(i + 1), font=fnum, fill=(150, 165, 195, 255), anchor="mm")
+        nombre = paradas[i]["nombre"] if isinstance(paradas[i], dict) else str(paradas[i])
+        if s > 0:
+            der = pt[0] < W / 2
+            xt = pt[0] + (r + 28) * (1 if der else -1)
+            a = int(255 * min(1, s))
+            yt = pt[1] + (1 - s) * 20
+            ancla = "lm" if der else "rm"
+            d.text((xt + 3, yt + 4), nombre, font=fnom, fill=(0, 0, 0, a // 2), anchor=ancla)
+            d.text((xt, yt), nombre, font=fnom, fill=CLARO + (a,), anchor=ancla)
+    # el punto que viaja, con brillo
+    if viaje > 0:
+        j = max(0, max((k for k, l in enumerate(largos) if l <= recorrido_), default=0))
+        x, y = camino[j]
+        for rr, al in ((38, 50), (26, 110)):
+            d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=AMARILLO + (al,))
+        d.ellipse([x - 16, y - 16, x + 16, y + 16], fill=(255, 250, 230, 255))
+    return img
+
+
+# ================================================================ mascota
+EXPRESIONES = ("feliz", "sorprendida", "pensando", "guino")
+
+
+def mascota(img: Image.Image, cx: float, cy: float, t: float, expresion: str = "feliz", s: float = 1.0,
+            saluda: bool = False):
+    """El personaje de CaribeSat: un satélite redondo con pantalla por cara, paneles solares por brazos
+    y una antena con luz. Flota suavemente; con saluda=True mueve un panel."""
+    d = ImageDraw.Draw(img)
+    cy = cy + math.sin(t * 2.6) * 10 * s
+    r = 92 * s
+    # sombra
+    d.ellipse([cx - r * 0.8, cy + r * 1.55, cx + r * 0.8, cy + r * 1.75], fill=(0, 0, 0, 60))
+    # brazos con paneles
+    for lado in (-1, 1):
+        giro = math.sin(t * 9) * 0.35 if (saluda and lado == 1) else math.sin(t * 2.6 + lado) * 0.06
+        bx, by = cx + lado * r * 0.95, cy + r * 0.15
+        ex, ey = bx + lado * r * 0.55 * math.cos(giro), by - r * 0.55 * math.sin(giro) * lado
+        d.line([(bx, by), (ex, ey)], fill=(200, 205, 215, 255), width=max(3, int(8 * s)))
+        pw, ph = r * 0.62, r * 0.95
+        px = ex + lado * pw / 2
+        ang = -giro * lado
+        esq = [(-pw / 2, -ph / 2), (pw / 2, -ph / 2), (pw / 2, ph / 2), (-pw / 2, ph / 2)]
+        rot = [(px + a * math.cos(ang) - b * math.sin(ang), ey + a * math.sin(ang) + b * math.cos(ang)) for a, b in esq]
+        d.polygon(rot, fill=(36, 104, 230, 255), outline=(170, 200, 255, 255))
+        for k in (1, 2):
+            u = k / 3
+            a0 = (rot[0][0] + (rot[3][0] - rot[0][0]) * u, rot[0][1] + (rot[3][1] - rot[0][1]) * u)
+            a1 = (rot[1][0] + (rot[2][0] - rot[1][0]) * u, rot[1][1] + (rot[2][1] - rot[1][1]) * u)
+            d.line([a0, a1], fill=(120, 160, 240, 255), width=max(1, int(3 * s)))
+        m0 = ((rot[0][0] + rot[1][0]) / 2, (rot[0][1] + rot[1][1]) / 2)
+        m1 = ((rot[3][0] + rot[2][0]) / 2, (rot[3][1] + rot[2][1]) / 2)
+        d.line([m0, m1], fill=(120, 160, 240, 255), width=max(1, int(3 * s)))
+    # antena con luz que parpadea
+    d.line([(cx, cy - r), (cx + r * 0.25, cy - r * 1.45)], fill=(200, 205, 215, 255), width=max(3, int(7 * s)))
+    luz = 0.6 + 0.4 * math.sin(t * 6)
+    lr = r * 0.14
+    ax, ay = cx + r * 0.25, cy - r * 1.5
+    d.ellipse([ax - lr * 2, ay - lr * 2, ax + lr * 2, ay + lr * 2], fill=AMARILLO + (int(70 * luz),))
+    d.ellipse([ax - lr, ay - lr, ax + lr, ay + lr], fill=AMARILLO + (255,))
+    # cuerpo
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(236, 240, 247, 255), outline=(150, 160, 180, 255),
+              width=max(2, int(5 * s)))
+    d.chord([cx - r, cy - r, cx + r, cy + r], 20, 160, fill=(205, 212, 226, 255))
+    # pantalla
+    fx0, fy0, fx1, fy1 = cx - r * 0.66, cy - r * 0.5, cx + r * 0.66, cy + r * 0.42
+    d.rounded_rectangle([fx0, fy0, fx1, fy1], radius=r * 0.3, fill=(16, 26, 52, 255))
+    ojo = (130, 225, 255, 255)
+    ex_, ey_ = r * 0.27, cy - r * 0.08
+    parp = abs(math.sin(t * 1.3)) > 0.985
+    for lado in (-1, 1):
+        ox = cx + lado * ex_
+        if expresion == "feliz" or (expresion == "guino" and lado == 1):
+            d.arc([ox - r * 0.13, ey_ - r * 0.1, ox + r * 0.13, ey_ + r * 0.14], 200, 340, fill=ojo, width=max(3, int(7 * s)))
+        elif expresion == "sorprendida":
+            d.ellipse([ox - r * 0.13, ey_ - r * 0.15, ox + r * 0.13, ey_ + r * 0.15], fill=ojo)
+        elif expresion == "pensando":
+            d.ellipse([ox - r * 0.09, ey_ - r * 0.16, ox + r * 0.09, ey_ + r * 0.02], fill=ojo)
+        elif parp:
+            d.line([(ox - r * 0.1, ey_), (ox + r * 0.1, ey_)], fill=ojo, width=max(3, int(6 * s)))
+        else:
+            d.ellipse([ox - r * 0.09, ey_ - r * 0.12, ox + r * 0.09, ey_ + r * 0.12], fill=ojo)
+    by = cy + r * 0.2
+    if expresion == "sorprendida":
+        d.ellipse([cx - r * 0.09, by - r * 0.09, cx + r * 0.09, by + r * 0.11], outline=ojo, width=max(3, int(6 * s)))
+    elif expresion == "pensando":
+        d.line([(cx - r * 0.12, by + r * 0.02), (cx + r * 0.14, by - r * 0.03)], fill=ojo, width=max(3, int(6 * s)))
+    else:
+        d.arc([cx - r * 0.18, by - r * 0.14, cx + r * 0.18, by + r * 0.1], 20, 160, fill=ojo, width=max(3, int(6 * s)))
+    # mejillas
+    for lado in (-1, 1):
+        d.ellipse([cx + lado * r * 0.5 - r * 0.08, cy + r * 0.1, cx + lado * r * 0.5 + r * 0.08, cy + r * 0.22],
+                  fill=(255, 140, 150, 150))
+    return img
+
+
+def globo(img: Image.Image, texto: str, cx: float, cy: float, t: float, estilo: str, cola_x: float | None = None):
+    """Globo de diálogo blanco con el texto en oscuro; la cola apunta hacia cola_x."""
+    p = salto(t / 0.4)
+    if p <= 0 or not texto:
+        return img
+    d = ImageDraw.Draw(img)
+    f = _f(estilo, 46)
+    from .estilos import _partir
+    lineas = _partir(d, texto, f, 520)[:3]
+    ancho = max(d.textlength(ln, font=f) for ln in lineas) + 70
+    alto = 62 * len(lineas) + 46
+    ancho, alto = ancho * p, alto * p
+    x0, y0 = cx - ancho / 2, cy - alto / 2
+    d.rounded_rectangle([x0, y0, x0 + ancho, y0 + alto], radius=34 * p, fill=(255, 255, 255, 250))
+    tx = cola_x if cola_x is not None else cx
+    tx = min(max(tx, x0 + 40), x0 + ancho - 40)
+    d.polygon([(tx - 22, y0 + alto - 2), (tx + 22, y0 + alto - 2), (tx + 4, y0 + alto + 38 * p)], fill=(255, 255, 255, 250))
+    if p > 0.8:
+        for i, ln in enumerate(lineas):
+            d.text((cx, cy + (i - (len(lineas) - 1) / 2) * 62), ln, font=f, fill=(20, 26, 44, 255), anchor="mm")
+    return img
+
+
+def escena_mascota(img: Image.Image, m: dict, t: float, dur: float, estilo: str, y=1250):
+    """Pone la mascota en una escena según la clave mascota: {expresion, lado, dice}."""
+    lado = m.get("lado", "derecha")
+    cx = m.get("x", 850 if lado == "derecha" else 230)
+    entra = ease(min(1, t / 0.5))
+    x = cx + (1 - entra) * (300 if cx > W / 2 else -300 if cx < W / 2 else 0)
+    y = y + (1 - entra) * (200 if cx == W / 2 else 0)
+    expresion = m.get("expresion", "feliz")
+    if expresion not in EXPRESIONES:
+        expresion = "feliz"
+    mascota(img, x, y, t, expresion, s=float(m.get("tamano", 1.0)), saluda=bool(m.get("saluda")))
+    if m.get("dice"):
+        gx = 540 if lado == "derecha" else 540
+        globo(img, m["dice"], gx + (60 if lado == "derecha" else -60), y - 250, t - 0.35, estilo, cola_x=x)
+    return img
+
+
+# ================================================================ ciudad que crece
+def _valor_en(serie: list, anio: float) -> float:
+    pts = sorted((float(p["anio"]), float(p["valor"])) for p in serie)
+    if anio <= pts[0][0]:
+        return pts[0][1]
+    for (a, va), (b, vb) in zip(pts, pts[1:]):
+        if a <= anio <= b:
+            return va + (vb - va) * (anio - a) / (b - a)
+    return pts[-1][1]
+
+
+_CELDAS = {}
+
+
+def _celdas(x0, y0, x1, y1, costa, rio, paso, cx, semilla=7):
+    """Celdas de tierra ordenadas desde el centro histórico (junto al mar) hacia afuera, con algo de azar
+    para que el borde se vea natural. Se calculan una vez por tamaño de panel."""
+    clave = (x0, y0, x1, y1, paso, cx)
+    if clave in _CELDAS:
+        return _CELDAS[clave]
+    import random
+    rnd = random.Random(semilla)
+    out = []
+    for gx in range(int(x0) + paso, int(x1) - paso, paso):
+        yc = costa(gx)
+        for gy in range(int(yc) + paso, int(y1) - paso, paso):
+            if rio and min(math.dist((gx, gy), p) for p in rio) < paso * 1.6:
+                continue
+            dx, dy = gx - cx, gy - yc
+            dist = math.hypot(dx * 0.95, dy * 1.05)
+            # bordes irregulares: barrios que salen por las vías y manchas sueltas
+            ang = math.atan2(dy, dx)
+            brazos = 1 - 0.22 * math.cos(3 * ang + 0.7) - 0.12 * math.cos(5 * ang + 2.1)
+            ruido = 0.85 + 0.3 * rnd.random()
+            out.append((dist * brazos * ruido, gx, gy))
+    out.sort()
+    _CELDAS[clave] = out
+    return out
+
+
+def crecimiento(img: Image.Image, v: dict, t: float, dur: float, estilo: str, y0=600, y1=1330):
+    """Mapa ilustrado de una ciudad costera vista desde arriba: el mar arriba, un río opcional y las manzanas
+    que se van llenando año a año según la serie (por ejemplo km² construidos del GHSL). Arriba, el año
+    y el valor cuentan a la par. No es una foto: lleva la nota "Ilustración con datos de …"."""
+    from .guion import num
+    serie = v["serie"]
+    desde = float(v.get("desde", min(p["anio"] for p in serie)))
+    hasta = float(v.get("hasta", max(p["anio"] for p in serie)))
+    vmax = max(_valor_en(serie, a) for a in (desde, hasta))
+    x0, x1 = 110, 970
+    d = ImageDraw.Draw(img)
+    entra = ease(min(1, t / 0.5))
+    if entra <= 0:
+        return img
+    p = ease(min(1, max(0, (t - 0.6) / max(0.5, dur * 0.72))))
+    anio = desde + (hasta - desde) * p
+    valor = _valor_en(serie, anio)
+    # panel
+    sombra = 18
+    d.rounded_rectangle([x0 + sombra * 0.5, y0 + sombra, x1 + sombra * 0.5, y1 + sombra], radius=36, fill=(0, 0, 0, 70))
+    capa = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(capa)
+    ancho, alto = x1 - x0, y1 - y0
+    tierra = (214, 196, 150) if estilo == "vector" else (40, 70, 96)
+    cd.rectangle([0, 0, ancho, alto], fill=tierra + (255,))
+
+    def costa(x):            # coordenadas locales
+        return alto * 0.24 + math.sin(x * 0.012) * 16 + math.sin(x * 0.031 + 1) * 7
+    mar = [(0, 0), (ancho, 0)] + [(x, costa(x)) for x in range(ancho, -1, -10)]
+    cd.polygon(mar, fill=((40, 140, 190) if estilo == "vector" else (28, 104, 156)) + (255,))
+    for k in range(3):        # olas
+        yy = costa(0) * (0.3 + 0.22 * k)
+        fase = t * 1.2 + k
+        cd.line([(x, yy + math.sin(x * 0.03 + fase) * 5) for x in range(20, ancho - 20, 8)],
+                fill=(255, 255, 255, 70), width=3)
+    rio = None
+    if v.get("rio", True):
+        rx = ancho * 0.84
+        rio = [(rx + math.sin(yy * 0.018) * 34 + (alto - yy) * 0.06, yy) for yy in range(alto, int(costa(rx)) - 6, -8)]
+        cd.line(rio, fill=((60, 160, 210) if estilo == "vector" else (44, 140, 190)) + (255,), width=16, joint="curve")
+    # manzanas
+    paso = 18
+    cx = ancho * float(v.get("centro", 0.42))
+    celdas = _celdas(0, 0, ancho, alto, costa, rio, paso, cx)
+    n_max = int(len(celdas) * float(v.get("lleno", 0.6)))
+    n = int(n_max * valor / vmax) if vmax else 0
+    n_prev = int(n_max * _valor_en(serie, max(desde, anio - 3)) / vmax) if vmax else 0
+    vieja = (248, 244, 236) if estilo == "vector" else (180, 205, 230)
+    nueva = (250, 160, 60) if estilo == "vector" else P.AMBAR
+    for i, (_, gx, gy) in enumerate(celdas[:n]):
+        col = nueva if i >= n_prev else vieja
+        cd.rounded_rectangle([gx - paso / 2 + 2, gy - paso / 2 + 2, gx + paso / 2 - 2, gy + paso / 2 - 2], radius=3,
+                             fill=col + (255,))
+    # rótulos dentro del mapa
+    fr = _f(estilo, 30, "SemiBold")
+    if v.get("etiqueta_mar"):
+        cd.text((ancho * 0.5, costa(ancho * 0.5) * 0.42), v["etiqueta_mar"], font=fr, fill=(255, 255, 255, 200), anchor="mm")
+    if rio and v.get("etiqueta_rio"):
+        cd.text((ancho * 0.84 - 30, alto - 40), v["etiqueta_rio"], font=fr, fill=(20, 60, 100, 230), anchor="rm")
+    if v.get("nota"):
+        cd.text((20, alto - 22), v["nota"], font=_f(estilo, 24, "SemiBold"), fill=(60, 60, 60, 200), anchor="lm")
+    mascara = Image.new("L", capa.size, 0)
+    ImageDraw.Draw(mascara).rounded_rectangle([0, 0, ancho, alto], radius=36, fill=255)
+    capa.putalpha(Image.eval(Image.composite(capa.getchannel("A"), mascara, mascara), lambda a: int(a * entra)))
+    img.alpha_composite(capa, (x0, int(y0 + (1 - entra) * 40)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=36, outline=(255, 255, 255, 90), width=3)
+    # año y valor
+    fa = _f(estilo, 84)
+    fv = _f(estilo, 64)
+    ya = y0 - 70
+    d.text((x0 + 6, ya + 5), str(int(round(anio))), font=fa, fill=(0, 0, 0, 120), anchor="lm")
+    d.text((x0, ya), str(int(round(anio))), font=fa, fill=CLARO + (255,), anchor="lm")
+    txt = f"{num(valor, 1)} {v.get('unidad', '')}".strip()
+    d.text((x1 + 4, ya + 5), txt, font=fv, fill=(0, 0, 0, 120), anchor="rm")
+    d.text((x1, ya), txt, font=fv, fill=AMARILLO + (255,), anchor="rm")
+    return img
+
+
+# ================================================================ mapa real animado
+_FOTOS = {}
+
+
+def _foto(ruta: str, ancho: int, alto: int) -> Image.Image:
+    """Imagen recortada al tamaño del panel (cubre todo el panel, sin deformar)."""
+    clave = (ruta, ancho, alto)
+    if clave not in _FOTOS:
+        im = Image.open(ruta).convert("RGBA")
+        esc = max(ancho / im.width, alto / im.height)
+        im = im.resize((int(im.width * esc + 1), int(im.height * esc + 1)), Image.LANCZOS)
+        x, y = (im.width - ancho) // 2, (im.height - alto) // 2
+        _FOTOS[clave] = im.crop((x, y, x + ancho, y + alto))
+    return _FOTOS[clave]
+
+
+def satelite_real(img: Image.Image, v: dict, t: float, dur: float, estilo: str, y0=600, y1=1330):
+    """Imágenes de satélite reales de un lugar, animadas.
+    modo "deslizar": la imagen del primer año y la del último, con una línea que barre de izquierda a
+    derecha y descubre el último año encima del primero.
+    modo "pasar": los años se suceden con fundido y lo construido (GHSL) se enciende en naranja.
+    v: {fotos: {1990: ruta, 2020: ruta, ...}, construido: {1990: ruta, ...}, credito: "Landsat · NASA/USGS"}"""
+    x0, x1 = 110, 970
+    ancho, alto = x1 - x0, y1 - y0
+    fotos = sorted((int(a), r) for a, r in v["fotos"].items())
+    entra = ease(min(1, t / 0.5))
+    if entra <= 0 or not fotos:
+        return img
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0 + 9, y0 + 18, x1 + 9, y1 + 18], radius=36, fill=(0, 0, 0, 70))
+    mascara = Image.new("L", (ancho, alto), 0)
+    ImageDraw.Draw(mascara).rounded_rectangle([0, 0, ancho, alto], radius=36, fill=255)
+    zoom = 1 + 0.06 * (t / max(dur, 0.1))                      # acercamiento lento
+    def foto(ruta):
+        f = _foto(ruta, int(ancho * zoom), int(alto * zoom))
+        dx, dy = (f.width - ancho) // 2, (f.height - alto) // 2
+        return f.crop((dx, dy, dx + ancho, dy + alto))
+    fa = _f(estilo, 84)
+    fx = _f(estilo, 30, "SemiBold")
+    ya = y0 - 70
+    if v.get("modo", "deslizar") == "deslizar":
+        (a0, r0), (a1, r1) = fotos[0], fotos[-1]
+        capa = foto(r0).copy()
+        p = ease(min(1, max(0, (t - 0.7) / max(0.6, dur * 0.6))))
+        corte = int(ancho * p)
+        if corte > 0:
+            capa.paste(foto(r1).crop((0, 0, corte, alto)), (0, 0))
+        cd = ImageDraw.Draw(capa)
+        if 0 < corte < ancho:
+            cd.line([(corte, 0), (corte, alto)], fill=(255, 255, 255, 255), width=6)
+            cd.ellipse([corte - 26, alto / 2 - 26, corte + 26, alto / 2 + 26], fill=(255, 255, 255, 255))
+            cd.polygon([(corte - 14, alto / 2), (corte - 4, alto / 2 - 10), (corte - 4, alto / 2 + 10)], fill=(40, 40, 40, 255))
+            cd.polygon([(corte + 14, alto / 2), (corte + 4, alto / 2 - 10), (corte + 4, alto / 2 + 10)], fill=(40, 40, 40, 255))
+        for txt, x, anc, ver in ((str(a1), 24, "la", corte > 150), (str(a0), ancho - 24, "ra", corte < ancho - 150)):
+            if ver:
+                bb = cd.textbbox((x, 22), txt, font=_f(estilo, 44), anchor=anc)
+                cd.rounded_rectangle([bb[0] - 14, bb[1] - 8, bb[2] + 14, bb[3] + 10], radius=14, fill=(10, 16, 36, 200))
+                cd.text((x, 22), txt, font=_f(estilo, 44), fill=CLARO + (255,), anchor=anc)
+        titulo_izq, titulo_der = "", ""
+    else:
+        n = len(fotos)
+        p = min(0.999, max(0, (t - 0.4) / max(0.5, dur * 0.8))) * (n - 1)
+        i = int(p)
+        mezcla = ease(min(1, (p - i) * 2.2))
+        capa = foto(fotos[i][1]).copy()
+        if i + 1 < n and mezcla > 0:
+            capa = Image.blend(capa, foto(fotos[i + 1][1]), mezcla)
+        anio_vis = fotos[i + 1][0] if (i + 1 < n and mezcla > 0.5) else fotos[i][0]
+        cons = sorted((int(a), r) for a, r in (v.get("construido") or {}).items())
+        cons = [c for c in cons if c[0] <= anio_vis]
+        if cons and v.get("mostrar_construido", True):
+            ov = foto(cons[-1][1])
+            pulso = 0.42 + 0.1 * math.sin(t * 4)
+            a = ov.getchannel("A").point(lambda x: int(x * pulso))
+            ov = ov.copy()
+            ov.putalpha(a)
+            capa.alpha_composite(ov)
+        titulo_izq, titulo_der = str(anio_vis), v.get("leyenda", "")
+    if v.get("limite"):                                         # límites (por ejemplo, municipios) encima
+        from PIL import ImageFilter
+        a_lim = foto(v["limite"]).getchannel("A").filter(ImageFilter.MaxFilter(5))
+        brillo = 0.8 + 0.2 * math.sin(t * 3)
+        halo = Image.new("RGBA", capa.size, (0, 0, 0, 255))
+        halo.putalpha(a_lim.filter(ImageFilter.GaussianBlur(4)).point(lambda a: int(a * 0.6)))
+        capa.alpha_composite(halo)
+        linea = Image.new("RGBA", capa.size, (255, 255, 255, 255))
+        linea.putalpha(a_lim.point(lambda a: int(a * brillo)))
+        capa.alpha_composite(linea)
+    cd = ImageDraw.Draw(capa)
+    fe = _f(estilo, 40)
+    for k, et in enumerate(v.get("etiquetas", [])):            # nombres sobre el mapa, en fracciones del ancho y alto
+        a = ease(min(1, max(0, (t - 0.6 - 0.25 * k) / 0.4)))
+        if a <= 0:
+            continue
+        ex = (float(et["x"]) * ancho * zoom - (ancho * zoom - ancho) / 2)
+        ey = (float(et["y"]) * alto * zoom - (alto * zoom - alto) / 2)
+        bb = cd.textbbox((ex, ey), et["texto"], font=fe, anchor="mm")
+        cd.rounded_rectangle([bb[0] - 16, bb[1] - 10, bb[2] + 16, bb[3] + 12], radius=16,
+                             fill=(10, 16, 36, int(200 * a)), outline=(255, 255, 255, int(160 * a)), width=2)
+        cd.text((ex, ey), et["texto"], font=fe, fill=CLARO + (int(255 * a),), anchor="mm")
+    cred = v.get("credito", "")
+    if cred:
+        bb = cd.textbbox((ancho - 18, alto - 18), cred, font=fx, anchor="rd")
+        cd.rounded_rectangle([bb[0] - 10, bb[1] - 6, bb[2] + 10, bb[3] + 6], radius=10, fill=(0, 0, 0, 140))
+        cd.text((ancho - 18, alto - 18), cred, font=fx, fill=(255, 255, 255, 230), anchor="rd")
+    capa.putalpha(Image.eval(Image.composite(capa.getchannel("A"), mascara, mascara), lambda a: int(a * entra)))
+    img.alpha_composite(capa, (x0, int(y0 + (1 - entra) * 40)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=36, outline=(255, 255, 255, 110), width=3)
+    if titulo_izq:
+        d.text((x0 + 6, ya + 5), titulo_izq, font=fa if len(titulo_izq) <= 4 else _f(estilo, 64), fill=(0, 0, 0, 120), anchor="lm")
+        d.text((x0, ya), titulo_izq, font=fa if len(titulo_izq) <= 4 else _f(estilo, 64), fill=CLARO + (255,), anchor="lm")
+    if titulo_der:
+        fl = _f(estilo, 40)
+        bb = d.textbbox((x1, ya), titulo_der, font=fl, anchor="rm")
+        d.rounded_rectangle([bb[0] - 54, bb[1] - 10, bb[2] + 12, bb[3] + 10], radius=16, fill=(10, 16, 36, 210))
+        d.rounded_rectangle([bb[0] - 42, ya - 12, bb[0] - 18, ya + 12], radius=4, fill=(255, 140, 50, 255))
+        d.text((x1, ya), titulo_der, font=fl, fill=CLARO + (255,), anchor="rm")
+    return img
+
+
+# ================================================================ mapa 3D del inicio
+_MAPA = {}
+
+
+def _merc(lat):
+    return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+
+
+def _textura_relieve(carpeta: str) -> tuple:
+    """Une las capas que baja `pipeline cuadros --relieve` en un mapa de relieve con color:
+    mar oscuro según la profundidad, tierra según la altura y el sombreado, y bordes en blanco."""
+    if carpeta in _MAPA:
+        return _MAPA[carpeta]
+    import json
+    import numpy as np
+    from PIL import ImageFilter
+    from pathlib import Path
+    c = Path(carpeta)
+    meta = json.loads((c / "relieve.json").read_text())
+    alt = np.asarray(Image.open(c / "relieve_altura.png").convert("L"), np.float32) / 255 * 3500
+    mar = np.asarray(Image.open(c / "relieve_mar.png").convert("L"), np.float32) / 255
+    som = np.asarray(Image.open(c / "relieve_sombra.png").convert("L"), np.float32) / 255
+    tierra = np.asarray(Image.open(c / "relieve_tierra.png").convert("L"), np.float32) / 255 > 0.5
+    hondo, bajo = np.array([5, 18, 40], np.float32), np.array([22, 84, 128], np.float32)
+    agua = hondo + (bajo - hondo) * (mar[..., None] ** 2.2)
+    paleta = [(0, (52, 104, 60)), (200, (96, 132, 66)), (700, (150, 140, 88)), (1600, (128, 98, 66)),
+              (2800, (170, 150, 130)), (3500, (238, 234, 228))]
+    xs = np.array([a for a, _ in paleta], np.float32)
+    suelo = np.stack([np.interp(alt, xs, [col[k] for _, col in paleta]) for k in range(3)], -1)
+    luz = np.clip(0.35 + 0.85 * som, 0.25, 1.15)[..., None]
+    rgb = np.where(tierra[..., None], suelo * luz, agua)
+    base = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("RGBA")
+    for nombre, alfa in (("relieve_deptos.png", 70), ("relieve_pais.png", 235)):
+        ruta = c / nombre
+        if ruta.exists():
+            m = Image.open(ruta).convert("RGBA").getchannel("A")
+            if nombre == "relieve_pais.png":     # brillo suave alrededor del borde del país
+                brillo = m.filter(ImageFilter.GaussianBlur(6)).point(lambda a: int(a * 0.9))
+                capa = Image.new("RGBA", base.size, (150, 220, 255, 0))
+                capa.putalpha(brillo)
+                base.alpha_composite(capa)
+            capa = Image.new("RGBA", base.size, (255, 255, 255, 0))
+            capa.putalpha(m.point(lambda a: int(a * alfa / 255)))
+            base.alpha_composite(capa)
+    _MAPA[carpeta] = (base, meta["bbox"])
+    return _MAPA[carpeta]
+
+
+def _a_pixel(lon, lat, bbox, w, h):
+    o, s, e, n = bbox
+    return (lon - o) / (e - o) * w, (_merc(n) - _merc(lat)) / (_merc(n) - _merc(s)) * h
+
+
+def _coefs(desde, hacia):
+    """Coeficientes de PIL PERSPECTIVE: llevan cada punto de `hacia` (pantalla) a `desde` (textura)."""
+    import numpy as np
+    A, b = [], []
+    for (X, Y), (x, y) in zip(desde, hacia):
+        A.append([x, y, 1, 0, 0, 0, -X * x, -X * y]); b.append(X)
+        A.append([0, 0, 0, x, y, 1, -Y * x, -Y * y]); b.append(Y)
+    return np.linalg.solve(np.array(A, float), np.array(b, float)).tolist()
+
+
+def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
+    """Mapa de relieve real como una tarjeta inclinada flotando en el espacio: la cámara baja la inclinación
+    y se acerca a la ciudad, que se marca con un pin y una etiqueta. Datos: SRTM y ETOPO1 (relieve),
+    LSIB y GAUL (bordes), bajados con `python -m caribesat.pipeline cuadros`.
+    v: {relieve: carpeta, lon, lat, nombre, subtitulo, zoom: 3.2}"""
+    import numpy as np
+    from PIL import ImageFilter
+    base, bbox = _textura_relieve(v["relieve"])
+    BW, BH = base.size
+    px, py = _a_pixel(float(v["lon"]), float(v["lat"]), bbox, BW, BH)
+    p = ease(min(1, max(0, (t - 0.2) / max(0.6, dur * 0.8))))
+    zoom = 1 + (float(v.get("zoom", 3.2)) - 1) * p
+    # ventana de la textura: del mapa completo a la ciudad
+    cw, ch = BW / zoom, BH / zoom
+    cx = BW / 2 + (px - BW / 2) * min(1, p * 1.3)
+    cy = BH / 2 + (py - BH / 2) * min(1, p * 1.3)
+    cx = min(max(cx, cw / 2), BW - cw / 2)
+    cy = min(max(cy, ch / 2), BH - ch / 2)
+    caja = (cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2)
+    TW = 1100
+    TH = int(TW * BH / BW)
+    tex = base.resize((TW, TH), Image.BICUBIC, box=caja)
+    # cámara: tarjeta inclinada sobre el eje X que se va enderezando, con un leve giro
+    incl = math.radians(58 - 30 * p)
+    giro = math.radians(-6 + 6 * p)
+    f = 1500.0
+    ancho = 880 + 50 * p
+    alto = ancho * TH / TW
+    centro = (540, 900)
+    esquinas = []
+    for (u, w) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        x, y = u * ancho / 2, w * alto / 2
+        x, y = x * math.cos(giro) - y * math.sin(giro), x * math.sin(giro) + y * math.cos(giro)
+        yy, z = y * math.cos(incl), -y * math.sin(incl)
+        esquinas.append((centro[0] + f * x / (f + z), centro[1] + f * yy / (f + z)))
+    entra = ease(min(1, t / 0.6))
+    if entra <= 0:
+        return img
+    # sombra y halo debajo de la tarjeta
+    sombra = Image.new("L", img.size, 0)
+    ImageDraw.Draw(sombra).polygon([(x + 10, y + 40) for x, y in esquinas], fill=int(170 * entra))
+    sombra = sombra.filter(ImageFilter.GaussianBlur(28))
+    negro = Image.new("RGBA", img.size, (0, 0, 0, 255))
+    negro.putalpha(sombra)
+    img.alpha_composite(negro)
+    halo = Image.new("L", img.size, 0)
+    ImageDraw.Draw(halo).polygon(esquinas, fill=int(90 * entra))
+    halo = halo.filter(ImageFilter.GaussianBlur(40))
+    azul = Image.new("RGBA", img.size, (90, 170, 255, 255))
+    azul.putalpha(halo)
+    img.alpha_composite(azul)
+    coef = _coefs([(0, 0), (TW, 0), (TW, TH), (0, TH)], esquinas)
+    proy = tex.transform(img.size, Image.PERSPECTIVE, coef, Image.BICUBIC)
+    mascara = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mascara).polygon(esquinas, fill=int(255 * entra))
+    proy.putalpha(mascara)
+    img.alpha_composite(proy)
+    d = ImageDraw.Draw(img)
+    d.polygon(esquinas, outline=(255, 255, 255, int(120 * entra)), width=2)
+    # el pin: la posición de la ciudad en la textura, llevada a la pantalla
+    tx, ty = (px - caja[0]) / (caja[2] - caja[0]) * TW, (py - caja[1]) / (caja[3] - caja[1]) * TH
+    inv = np.linalg.inv(np.array([[coef[0], coef[1], coef[2]], [coef[3], coef[4], coef[5]], [coef[6], coef[7], 1.0]]))
+    q = inv @ np.array([tx, ty, 1.0])
+    sx, sy = q[0] / q[2], q[1] / q[2]
+    pin = ease(min(1, max(0, (t - dur * 0.45) / 0.6)))
+    if pin > 0:
+        for k in range(2):
+            fase = ((t * 0.9) + k * 0.5) % 1
+            r = 14 + 60 * fase
+            d.ellipse([sx - r, sy - r * 0.55, sx + r, sy + r * 0.55], outline=(255, 200, 80, int(220 * (1 - fase) * pin)), width=3)
+        alto_pin = 150 * pin
+        d.line([(sx, sy), (sx, sy - alto_pin)], fill=(255, 255, 255, 230), width=3)
+        d.ellipse([sx - 9, sy - 9, sx + 9, sy + 9], fill=(255, 200, 80, 255), outline=(255, 255, 255, 255), width=3)
+        if pin > 0.6:
+            fn = _f(estilo, 40)
+            fs = _f(estilo, 26, "SemiBold")
+            nombre = v.get("nombre", "").upper()
+            sub = v.get("subtitulo", f"{abs(v['lat']):.2f}° {'N' if v['lat'] >= 0 else 'S'} · {abs(v['lon']):.2f}° {'O' if v['lon'] < 0 else 'E'}").replace(".", ",")
+            w = max(d.textlength(nombre, font=fn), d.textlength(sub, font=fs)) + 44
+            x0 = min(max(sx - w / 2, 40), 1040 - w)
+            y0 = sy - alto_pin - 96
+            a = int(255 * min(1, (pin - 0.6) / 0.4))
+            d.rounded_rectangle([x0, y0, x0 + w, y0 + 92], radius=14, fill=(8, 16, 34, int(a * 0.85)),
+                                outline=(110, 205, 255, a), width=2)
+            d.text((x0 + 22, y0 + 32), nombre, font=fn, fill=(245, 247, 252, a), anchor="lm")
+            d.text((x0 + 22, y0 + 70), sub, font=fs, fill=(110, 205, 255, a), anchor="lm")
+    if v.get("credito"):
+        fc = _f(estilo, 24, "SemiBold")
+        d.text((1040, 1330), v["credito"], font=fc, fill=(200, 210, 230, int(200 * entra)), anchor="rd")
+    return img

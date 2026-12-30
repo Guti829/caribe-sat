@@ -10,8 +10,8 @@ Con "auto", antes de narrar se pregunta a ElevenLabs cuántos caracteres quedan 
 Si el guion no cabe, o ElevenLabs falla a mitad del reel, todo el reel se narra con Piper,
 para que no cambie la voz a mitad del video.
 
-Los tiempos por palabra se reparten según la longitud de cada palabra dentro de la frase,
-suficiente para subtítulos palabra por palabra.
+Los tiempos por palabra se toman con Whisper (alinear.py) cuando está instalado; si no,
+se reparten según la longitud de cada palabra dentro de la frase.
 """
 import io
 import os
@@ -185,9 +185,10 @@ def _tiempos(texto: str, dur: float, margen: float = 0.12):
     return out
 
 
-def narrar(frases: list[str], voz) -> list[dict]:
+def narrar(frases: list[str], voz, ncfg: dict | None = None) -> list[dict]:
     """Devuelve una lista de {texto, audio (np.float32), dur, palabras=[(palabra, t0, t1)]}.
-    Cada frase lleva 0,25 s de silencio al final para que respire."""
+    Cada frase lleva 0,25 s de silencio al final para que respire.
+    Con ncfg, los tiempos por palabra se toman con Whisper (ver alinear.py)."""
     out = []
     for texto in frases:
         texto = texto.strip()
@@ -197,5 +198,9 @@ def narrar(frases: list[str], voz) -> list[dict]:
         a = voz(texto)
         habla = len(a) / SR
         a = np.concatenate([a, np.zeros(int(0.25 * SR), np.float32)])
-        out.append({"texto": texto, "audio": a, "dur": len(a) / SR, "palabras": _tiempos(texto, habla)})
+        pal = _tiempos(texto, habla)
+        if ncfg is not None:
+            from . import alinear
+            pal = alinear.palabras(texto, a, SR, pal, ncfg)
+        out.append({"texto": texto, "audio": a, "dur": len(a) / SR, "palabras": pal})
     return out

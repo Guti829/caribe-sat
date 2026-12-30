@@ -5,3 +5,4 @@ client_secret*.json
 service-account*.json
 .env
 voces/
+caribesat/fuentes/

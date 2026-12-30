@@ -267,6 +267,15 @@ narracion:
   # Pásalo a false cuando tengas un plan de pago.
   elevenlabs_plan_gratis: true
   velocidad: 1.0
+  # Subtítulos palabra a palabra: Whisper escucha la voz ya narrada y toma el tiempo de cada palabra.
+  # Usa "proporcional" para repartir los tiempos según el largo de las palabras (sin Whisper).
+  subtitulos: whisper
+  whisper_modelo: base
+
+# Estilos de las curiosidades: se alternan en este orden, uno por reel.
+#   plano: dibujos técnicos azules que se trazan solos; vector: ilustración plana con el mar del Caribe.
+reels:
+  estilos: [plano, vector]
 
 # Un reel cada dos días desde esta fecha (ver caribesat/turnos.py)
 turnos:
@@ -280,3 +289,18 @@ video:
   segundos_cierre: 3.5
   privacidad: public          # public | unlisted | private
   hashtags: ["#Shorts", "#Caribe", "#Colombia", "#CambioClimatico", "#Satelite"]
+
+# Zonas que solo se usan en curiosidades (imágenes con `pipeline cuadros`). No salen en la web
+# ni en los procesos de cada semana.
+regiones_curiosidades:
+  - id: soledad_barranquilla
+    nombre: Soledad y Barranquilla
+    grupo: Capitales
+    tema: Ciudades que se juntan
+    bbox: [-74.86, 10.85, -74.72, 10.98]
+    municipios: [Soledad, Barranquilla]
+    sensor: landsat
+    capa_video: rgb
+    metrica: urbano
+    anio_inicio: 1990
+    paso_anios: 2
