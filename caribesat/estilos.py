@@ -22,6 +22,9 @@ Tipos de escena: titulo, cifra, lista, comparacion, imagen, y dos nuevos:
             construido: {1990: ghsl_1990.png, ...}, leyenda: "Construido", credito: "Landsat · NASA/USGS"}
   mapa_3d  mapa de relieve real como tarjeta inclinada que se acerca a la ciudad y la marca con un pin
            {tipo: mapa_3d, relieve: out/cuadros/riohacha, lon: -72.91, lat: 11.54, nombre: "Riohacha"}
+           con varias ciudades: puntos: [{lon, lat, nombre}, ...] (se marcan una tras otra)
+  muneco   muñeco de año viejo en su silla; con fase: quemar, el reloj llega a las 12:00 y arde
+           {tipo: muneco, letrero: "2026", fase: armar | quemar}
 Otras claves por escena:
   paso: "Captura"   tarjeta "2/4 Captura" que se llena paso a paso (el total son las escenas con paso)
   mascota: {expresion: feliz|sorprendida|pensando|guino, lado: derecha|izquierda, dice: "¿Y si…?"}
@@ -349,6 +352,9 @@ def _plano_escena(e, c, claves):
     elif tipo == "mapa_3d":
         def extra(img, t, dur, v=v):
             return X.mapa_3d(img, v, t, dur, "plano")
+    elif tipo == "muneco":
+        def extra(img, t, dur, v=v):
+            return X.muneco(img, v, t, dur, "plano")
     elif not dib and not v.get("mascota"):
         dib = _p_dibujo({"dibujo": "satelite"})
     return EscenaPlano([e["voz"]], dib, l1, l2, extra, claves=claves, min_dur=float(e.get("min_dur", 2.5)))
@@ -371,7 +377,7 @@ def _plano_cierre(c, claves):
         if t > dur * 0.5:
             a = int(255 * min(1, (t - dur * 0.5) / 0.4))
             d.text((540, 1290), "Síguenos en @caribe.sat", font=P.F_MED, fill=P.AMBAR + (a,), anchor="mm")
-            d.text((540, 1370), "Ciencia y el Caribe, cada dos días", font=P.F_TXT, fill=P.TENUE + (a,), anchor="mm")
+            d.text((540, 1370), "Ciencia y el Caribe, cada día", font=P.F_TXT, fill=P.TENUE + (a,), anchor="mm")
         return img
     return EscenaPlano([c.get("cierre_voz") or c.get("pregunta", "")], dib, "", "", extra, claves=claves, min_dur=4.0)
 
@@ -541,6 +547,8 @@ def _vector_escena(e, c, claves):
         extras.append(lambda img, t, dur, v=v: X.satelite_real(img, v, t, dur, "vector"))
     elif tipo == "mapa_3d":
         extras.append(lambda img, t, dur, v=v: X.mapa_3d(img, v, t, dur, "vector"))
+    elif tipo == "muneco":
+        extras.append(lambda img, t, dur, v=v: X.muneco(img, v, t, dur, "vector"))
     elif not dib and not v.get("mascota"):
         dib = _v_dibujo({"dibujo": "satelite"})
 
@@ -566,7 +574,7 @@ def _vector_cierre(c, claves):
                 V.reciclar(img, 540, 1180, 70, t)
             a = int(255 * min(1, (t - dur * 0.45) / 0.4))
             d.text((540, 1330), "Síguenos en @caribe.sat", font=V.F_TXT, fill=V.AMBAR + (a,), anchor="mm")
-            d.text((540, 1390), "Ciencia y el Caribe, cada dos días", font=V.F_LUGAR, fill=V.TENUE + (a,), anchor="mm")
+            d.text((540, 1390), "Ciencia y el Caribe, cada día", font=V.F_LUGAR, fill=V.TENUE + (a,), anchor="mm")
         return img
     return EscenaPlano([c.get("cierre_voz") or c.get("pregunta", "")], None, "", "", extra, claves=claves, min_dur=4.0)
 
@@ -598,14 +606,20 @@ def _sorpresa(c, claves, estilo):
                             fill=(250, 210, 70, 255))
         if p > 0.7:
             d.text((540, 600), "DATO SORPRESA", font=fp, fill=(30, 26, 10, 255), anchor="mm")
-        lineas = _partir(d, c["sorpresa"], F, 820)[:5]
-        alto = 80 * len(lineas) + 70
+        for tam in ((64, 60, 54, 48) if estilo == "plano" else (60, 54, 48)):
+            F = P.fuente(tam) if estilo == "plano" else V.fuente(tam)
+            lineas = _partir(d, c["sorpresa"], F, 820)
+            if len(lineas) <= 5:
+                break
+        lineas = lineas[:6]
+        alto_l = int(F.size * 1.32)
+        alto = alto_l * len(lineas) + 70
         d.rounded_rectangle([90, 980 - alto / 2, 990, 980 + alto / 2], radius=36, fill=(10, 16, 36, 225),
                             outline=(250, 210, 70, 255), width=3)
         for i, ln in enumerate(lineas):
             q = salto((t - 0.25 - 0.12 * i) / 0.4)
             if q > 0:
-                d.text((540, 980 + (i - (len(lineas) - 1) / 2) * 80 + (1 - q) * 30), ln, font=F,
+                d.text((540, 980 + (i - (len(lineas) - 1) / 2) * alto_l + (1 - q) * 30), ln, font=F,
                        fill=(245, 247, 252, 255), anchor="mm")
         return img
     esc = EscenaPlano([voz], None, "", "", extra, claves=claves, min_dur=3.5)

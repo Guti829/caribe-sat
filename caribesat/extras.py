@@ -574,7 +574,11 @@ def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
     from PIL import ImageFilter
     base, bbox = _textura_relieve(v["relieve"])
     BW, BH = base.size
-    px, py = _a_pixel(float(v["lon"]), float(v["lat"]), bbox, BW, BH)
+    puntos = v.get("puntos") or [{"lon": v["lon"], "lat": v["lat"], "nombre": v.get("nombre", ""),
+                                 "subtitulo": v.get("subtitulo")}]
+    lon_c = v.get("lon", sum(float(q["lon"]) for q in puntos) / len(puntos))
+    lat_c = v.get("lat", sum(float(q["lat"]) for q in puntos) / len(puntos))
+    px, py = _a_pixel(float(lon_c), float(lat_c), bbox, BW, BH)
     p = ease(min(1, max(0, (t - 0.2) / max(0.6, dur * 0.8))))
     zoom = 1 + (float(v.get("zoom", 3.2)) - 1) * p
     # ventana de la textura: del mapa completo a la ciudad
@@ -624,34 +628,154 @@ def mapa_3d(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
     img.alpha_composite(proy)
     d = ImageDraw.Draw(img)
     d.polygon(esquinas, outline=(255, 255, 255, int(120 * entra)), width=2)
-    # el pin: la posición de la ciudad en la textura, llevada a la pantalla
-    tx, ty = (px - caja[0]) / (caja[2] - caja[0]) * TW, (py - caja[1]) / (caja[3] - caja[1]) * TH
+    # los pines: la posición de cada ciudad en la textura, llevada a la pantalla
     inv = np.linalg.inv(np.array([[coef[0], coef[1], coef[2]], [coef[3], coef[4], coef[5]], [coef[6], coef[7], 1.0]]))
-    q = inv @ np.array([tx, ty, 1.0])
-    sx, sy = q[0] / q[2], q[1] / q[2]
-    pin = ease(min(1, max(0, (t - dur * 0.45) / 0.6)))
-    if pin > 0:
-        for k in range(2):
-            fase = ((t * 0.9) + k * 0.5) % 1
-            r = 14 + 60 * fase
+    varios = len(puntos) > 1
+    for k, q_ in enumerate(puntos):
+        qx, qy = _a_pixel(float(q_["lon"]), float(q_["lat"]), bbox, BW, BH)
+        tx, ty = (qx - caja[0]) / (caja[2] - caja[0]) * TW, (qy - caja[1]) / (caja[3] - caja[1]) * TH
+        q = inv @ np.array([tx, ty, 1.0])
+        sx, sy = q[0] / q[2], q[1] / q[2]
+        pin = ease(min(1, max(0, (t - dur * (0.3 if varios else 0.45) - 0.45 * k) / 0.6)))
+        if pin <= 0:
+            continue
+        for j in range(2):
+            fase = ((t * 0.9) + j * 0.5) % 1
+            r = (10 if varios else 14) + (40 if varios else 60) * fase
             d.ellipse([sx - r, sy - r * 0.55, sx + r, sy + r * 0.55], outline=(255, 200, 80, int(220 * (1 - fase) * pin)), width=3)
-        alto_pin = 150 * pin
+        alto_pin = (70 + 40 * (k % 2) if varios else 150) * pin
         d.line([(sx, sy), (sx, sy - alto_pin)], fill=(255, 255, 255, 230), width=3)
         d.ellipse([sx - 9, sy - 9, sx + 9, sy + 9], fill=(255, 200, 80, 255), outline=(255, 255, 255, 255), width=3)
         if pin > 0.6:
-            fn = _f(estilo, 40)
-            fs = _f(estilo, 26, "SemiBold")
-            nombre = v.get("nombre", "").upper()
-            sub = v.get("subtitulo", f"{abs(v['lat']):.2f}° {'N' if v['lat'] >= 0 else 'S'} · {abs(v['lon']):.2f}° {'O' if v['lon'] < 0 else 'E'}").replace(".", ",")
-            w = max(d.textlength(nombre, font=fn), d.textlength(sub, font=fs)) + 44
-            x0 = min(max(sx - w / 2, 40), 1040 - w)
-            y0 = sy - alto_pin - 96
             a = int(255 * min(1, (pin - 0.6) / 0.4))
-            d.rounded_rectangle([x0, y0, x0 + w, y0 + 92], radius=14, fill=(8, 16, 34, int(a * 0.85)),
-                                outline=(110, 205, 255, a), width=2)
-            d.text((x0 + 22, y0 + 32), nombre, font=fn, fill=(245, 247, 252, a), anchor="lm")
-            d.text((x0 + 22, y0 + 70), sub, font=fs, fill=(110, 205, 255, a), anchor="lm")
+            nombre = q_.get("nombre", "").upper()
+            if varios:
+                fn = _f(estilo, 30)
+                w = d.textlength(nombre, font=fn) + 28
+                x0 = min(max(sx - w / 2, 30), 1050 - w)
+                y0 = sy - alto_pin - 50
+                d.rounded_rectangle([x0, y0, x0 + w, y0 + 48], radius=12, fill=(8, 16, 34, int(a * 0.85)),
+                                    outline=(110, 205, 255, a), width=2)
+                d.text((x0 + 14, y0 + 24), nombre, font=fn, fill=(245, 247, 252, a), anchor="lm")
+            else:
+                fn = _f(estilo, 40)
+                fs = _f(estilo, 26, "SemiBold")
+                la, lo = float(q_["lat"]), float(q_["lon"])
+                sub = q_.get("subtitulo") or f"{abs(la):.2f}° {'N' if la >= 0 else 'S'} · {abs(lo):.2f}° {'O' if lo < 0 else 'E'}".replace(".", ",")
+                w = max(d.textlength(nombre, font=fn), d.textlength(sub, font=fs)) + 44
+                x0 = min(max(sx - w / 2, 40), 1040 - w)
+                y0 = sy - alto_pin - 96
+                d.rounded_rectangle([x0, y0, x0 + w, y0 + 92], radius=14, fill=(8, 16, 34, int(a * 0.85)),
+                                    outline=(110, 205, 255, a), width=2)
+                d.text((x0 + 22, y0 + 32), nombre, font=fn, fill=(245, 247, 252, a), anchor="lm")
+                d.text((x0 + 22, y0 + 70), sub, font=fs, fill=(110, 205, 255, a), anchor="lm")
     if v.get("credito"):
         fc = _f(estilo, 24, "SemiBold")
         d.text((1040, 1330), v["credito"], font=fc, fill=(200, 210, 230, int(200 * entra)), anchor="rd")
     return img
+
+
+# ================================================================ muñeco de año viejo
+def _llamas(img: Image.Image, cx: float, base: float, ancho: float, alto: float, t: float, fuerza: float):
+    """Llamas en capas (rojo, naranja, amarillo) que titilan; fuerza de 0 a 1."""
+    if fuerza <= 0:
+        return
+    from PIL import ImageFilter
+    capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(capa)
+    for color, esc in (((230, 70, 30), 1.0), ((250, 150, 40), 0.72), ((255, 225, 110), 0.45)):
+        pts = [(cx - ancho / 2 * esc, base)]
+        n = 16
+        for k in range(n + 1):
+            x = cx - ancho / 2 * esc + ancho * esc * k / n
+            forma = max(0.0, 1 - abs(k / n - 0.5) * 2) ** 0.8
+            if k % 2:                                   # valles entre lenguas de fuego
+                forma *= 0.55
+            pico = alto * esc * fuerza * (0.6 + 0.4 * abs(math.sin(t * 7.3 + k * 1.7))) * forma
+            pts.append((x, base - max(0, pico)))
+        pts.append((cx + ancho / 2 * esc, base))
+        d.polygon(pts, fill=color + (235,))
+    capa = capa.filter(ImageFilter.GaussianBlur(3))
+    img.alpha_composite(capa)
+    d = ImageDraw.Draw(img)
+    import random
+    rnd = random.Random(int(t * 12))
+    for _ in range(int(26 * fuerza)):                # chispas
+        x = cx + rnd.uniform(-ancho * 0.6, ancho * 0.6)
+        y = base - rnd.uniform(0.3, 1.5) * alto * fuerza
+        r = rnd.uniform(2, 5)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 210, 90, 230))
+
+
+def muneco(img: Image.Image, v: dict, t: float, dur: float, estilo: str):
+    """Muñeco de año viejo sentado en una silla, hecho con ropa vieja rellena. Con fase "quemar", un reloj
+    llega a las 12:00 y el muñeco arde."""
+    d = ImageDraw.Draw(img)
+    cx, piso = 540, 1340
+    quemar = v.get("fase") == "quemar"
+    entra = salto(min(1, t / 0.6))
+    dy = (1 - entra) * 120
+    p_fuego = ease(min(1, max(0, (t - dur * 0.35) / (dur * 0.4)))) if quemar else 0
+    oscuro = int(150 * p_fuego)
+
+    def tono(c):
+        return tuple(max(0, x - oscuro) for x in c) + (255,)
+    # silla
+    d.rectangle([cx - 150, piso - 260 + dy, cx + 150, piso - 230 + dy], fill=(140, 90, 50, 255))
+    for x in (cx - 140, cx + 120):
+        d.rectangle([x, piso - 230 + dy, x + 20, piso + dy], fill=(120, 76, 42, 255))
+    d.rectangle([cx - 150, piso - 520 + dy, cx - 125, piso - 230 + dy], fill=(120, 76, 42, 255))
+    d.rectangle([cx + 125, piso - 520 + dy, cx + 150, piso - 230 + dy], fill=(120, 76, 42, 255))
+    d.rectangle([cx - 150, piso - 520 + dy, cx + 150, piso - 490 + dy], fill=(140, 90, 50, 255))
+    # pantalón y piernas
+    d.rounded_rectangle([cx - 110, piso - 290 + dy, cx + 110, piso - 230 + dy], radius=20, fill=tono((60, 80, 130)))
+    for s in (-1, 1):
+        d.rounded_rectangle([cx + s * 70 - 40, piso - 270 + dy, cx + s * 70 + 40, piso - 30 + dy], radius=18, fill=tono((60, 80, 130)))
+        d.ellipse([cx + s * 70 - 50, piso - 50 + dy, cx + s * 70 + 50, piso + dy], fill=tono((40, 30, 25)))
+    # camisa a cuadros
+    d.rounded_rectangle([cx - 120, piso - 560 + dy, cx + 120, piso - 270 + dy], radius=40, fill=tono((200, 60, 50)))
+    for k in range(1, 6):
+        x = cx - 120 + 40 * k
+        d.line([(x, piso - 555 + dy), (x, piso - 275 + dy)], fill=tono((150, 40, 35)), width=8)
+    for k in range(1, 7):
+        y = piso - 560 + 41 * k + dy
+        d.line([(cx - 115, y), (cx + 115, y)], fill=tono((150, 40, 35)), width=8)
+    # brazos rellenos
+    for s in (-1, 1):
+        d.rounded_rectangle([cx + s * 120 - (40 if s > 0 else 50), piso - 540 + dy, cx + s * 120 + (50 if s > 0 else 40), piso - 330 + dy],
+                            radius=30, fill=tono((200, 60, 50)))
+        d.ellipse([cx + s * 125 - 30, piso - 360 + dy, cx + s * 125 + 30, piso - 300 + dy], fill=tono((214, 190, 140)))
+    # cabeza de costal con cara cosida
+    hx, hy = cx, piso - 640 + dy
+    d.ellipse([hx - 95, hy - 100, hx + 95, hy + 95], fill=tono((214, 190, 140)), outline=tono((170, 140, 95)), width=5)
+    for s in (-1, 1):
+        d.line([(hx + s * 38 - 14, hy - 24), (hx + s * 38 + 14, hy - 4)], fill=tono((60, 40, 30)), width=7)
+        d.line([(hx + s * 38 - 14, hy - 4), (hx + s * 38 + 14, hy - 24)], fill=tono((60, 40, 30)), width=7)
+    d.arc([hx - 45, hy + 5, hx + 45, hy + 55], 20, 160, fill=tono((60, 40, 30)), width=7)
+    for k in range(-2, 3):
+        d.line([(hx + k * 18, hy + 38), (hx + k * 18, hy + 52)], fill=tono((60, 40, 30)), width=4)
+    # sombrero
+    d.ellipse([hx - 150, hy - 110, hx + 150, hy - 60], fill=tono((235, 220, 180)), outline=tono((60, 50, 40)), width=4)
+    d.rounded_rectangle([hx - 80, hy - 190, hx + 80, hy - 80], radius=30, fill=tono((235, 220, 180)), outline=tono((60, 50, 40)), width=4)
+    for k in range(3):
+        d.line([(hx - 78, hy - 160 + k * 26), (hx + 78, hy - 160 + k * 26)], fill=tono((60, 50, 40)), width=6)
+    # letrero con el año que se va
+    if v.get("letrero"):
+        f = _f(estilo, 46)
+        w = d.textlength(v["letrero"], font=f) + 40
+        d.rounded_rectangle([cx - w / 2, piso - 470 + dy, cx + w / 2, piso - 400 + dy], radius=10, fill=tono((250, 245, 230)),
+                            outline=tono((60, 50, 40)), width=3)
+        d.text((cx, piso - 435 + dy), v["letrero"], font=f, fill=tono((40, 30, 25)), anchor="mm")
+    if quemar:
+        _llamas(img, cx, piso + dy, 520, 900, t, p_fuego)
+        # reloj que llega a las 12
+        f = _f(estilo, 96)
+        seg = max(0, 10 - int(t * 10 / max(0.1, dur * 0.35)))
+        txt = "12:00" if p_fuego > 0 else f"11:59:{50 + (10 - seg):02d}"
+        if p_fuego > 0:
+            txt = "12:00"
+        col = (255, 220, 90) if p_fuego > 0 else (245, 247, 252)
+        d.rounded_rectangle([cx - 230, 290, cx + 230, 420], radius=26, fill=(10, 16, 36, 220), outline=col + (255,), width=3)
+        d.text((cx, 355), txt, font=f, fill=col + (255,), anchor="mm")
+    return img
+

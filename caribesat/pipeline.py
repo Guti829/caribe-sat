@@ -344,6 +344,10 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1,
         (out / "municipios.json").write_text(_json.dumps(series, ensure_ascii=False, indent=1))
         lim = gaul.filterBounds(geom)
         bajar(ee.Image().byte().paint(lim, 1, 3).selfMask().visualize(palette=["ffffff"]), "limites.png")
+    if r.get("metrica") == "agua":
+        # ríos y ciénagas que tienen agua casi siempre (JRC Global Surface Water), en cian, para marcarlos
+        gsw = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("occurrence")
+        bajar(gsw.gt(40).selfMask().clip(geom).visualize(palette=["39d0ff"]), "agua.png")
     col = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").select("built_surface")
     for anio in range(1975, 2021, 5):
         img = col.filterDate(f"{anio}-01-01", f"{anio + 1}-01-01").first()

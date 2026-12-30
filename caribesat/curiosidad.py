@@ -178,7 +178,7 @@ def _cierre(c):
         d.rounded_rectangle([60, 640, W - 60, 960], radius=28, outline=ACCENT, width=4)
         texto_centrado(d, 800, c.get("pregunta", "¿Lo sabías?"), F_MED)
         d.text((W / 2, 1120), "Síguenos en @caribe.sat", font=F_MED, fill=ACCENT, anchor="mm")
-        d.text((W / 2, 1200), "Ciencia y el Caribe, cada dos días", font=F_TXT, fill=MUTED, anchor="mm")
+        d.text((W / 2, 1200), "Ciencia y el Caribe, cada día", font=F_TXT, fill=MUTED, anchor="mm")
         marca(d)
         return im
     return dibujar

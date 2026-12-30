@@ -184,7 +184,7 @@ def escena_cierre(region, frames):
     d.text((W // 2, 1440), "¿Reconoces tu barrio?", font=F_TAG, fill=INK, anchor="mm")
     d.text((W // 2, 1510), "Cuéntanos en los comentarios", font=F_SUB, fill=MUTED, anchor="mm")
     d.text((W // 2, 1680), f"Síguenos en {CUENTA}", font=F_TAG, fill=ACCENT, anchor="mm")
-    d.text((W // 2, 1750), "El Caribe y la ciencia, cada dos días", font=F_SUB, fill=MUTED, anchor="mm")
+    d.text((W // 2, 1750), "El Caribe y la ciencia, cada día", font=F_SUB, fill=MUTED, anchor="mm")
     return im
 
 
