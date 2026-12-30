@@ -32,9 +32,12 @@ def _suave(col, smooth):
     return col.map(lambda i: i.resample("bilinear")) if smooth else col
 
 
-def landsat(geom, start, end, smooth=False):
+def landsat(geom, start, end, smooth=False, max_nubes=None):
     def col(cid, prep):
-        return _suave(ee.ImageCollection(cid).filterBounds(geom).filterDate(start, end).map(prep), smooth)
+        c = ee.ImageCollection(cid).filterBounds(geom).filterDate(start, end)
+        if max_nubes is not None:          # menos escenas: zonas grandes no se cuelgan en Earth Engine
+            c = c.filter(ee.Filter.lt("CLOUD_COVER", max_nubes))
+        return _suave(c.map(prep), smooth)
     return (col("LANDSAT/LT05/C02/T1_L2", _prep_l57)
             .merge(col("LANDSAT/LE07/C02/T1_L2", _prep_l57))
             .merge(col("LANDSAT/LC08/C02/T1_L2", _prep_l89))
@@ -42,7 +45,7 @@ def landsat(geom, start, end, smooth=False):
 
 
 # ---------- Sentinel-2 con Cloud Score+ ----------
-def sentinel2(geom, start, end, cs_threshold=0.6, smooth=False):
+def sentinel2(geom, start, end, cs_threshold=0.6, smooth=False, max_nubes=None):
     cs = ee.ImageCollection("GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED")
 
     def prep(img):
@@ -50,8 +53,10 @@ def sentinel2(geom, start, end, cs_threshold=0.6, smooth=False):
               .updateMask(img.select("cs").gte(cs_threshold)))
         return ee.Image(sr.copyProperties(img, ["system:time_start"]))
 
-    col = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
-           .filterBounds(geom).filterDate(start, end)
+    base = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(geom).filterDate(start, end)
+    if max_nubes is not None:
+        base = base.filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", max_nubes))
+    col = (base
            .linkCollection(cs, ["cs"])
            .map(prep))
     return _suave(col, smooth)

@@ -284,8 +284,13 @@ def cmd_cuadros(cfg, region_id, anios: str, ancho: int = 1080, ventana: int = 1,
 
     for anio in [int(a) for a in anios.split(",") if a.strip()]:
         # tres años alrededor del año pedido, para tapar los huecos de nubes de los satélites viejos
-        ini, fin = f"{anio - ventana}-01-01", f"{anio + ventana + 1}-01-01"
-        col_ = imagery.sentinel2(geom, ini, fin) if r["sensor"] == "sentinel2" else imagery.landsat(geom, ini, fin)
+        # desde 2013 hay Landsat 8 y 9: basta con un año y con escenas de pocas nubes (zonas grandes no se cuelgan)
+        v_ = 0 if anio >= 2013 else ventana
+        ini, fin = f"{anio - v_}-01-01", f"{anio + v_ + 1}-01-01"
+        if r["sensor"] == "sentinel2":
+            col_ = imagery.sentinel2(geom, ini, fin, max_nubes=40)
+        else:
+            col_ = imagery.landsat(geom, ini, fin, max_nubes=50)
         comp, n = col_.median().clip(geom), col_.size()
         if n.getInfo() == 0:
             print(f"  {anio}: sin escenas")
