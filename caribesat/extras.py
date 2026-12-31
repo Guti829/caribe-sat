@@ -1171,3 +1171,213 @@ def papas(img, v, t, dur, estilo):
                    fill=(250, 210, 90, 230), width=6)
         _sombra_texto(d, (540, 1380), "Sin pelar: ¡año con plata!", _f(estilo, 50), (250, 196, 80), sombra=4, borde=5)
     return img
+
+
+# ================================================================ lluvia de estrellas
+def _meteoro(d, x, y, ang, largo, ancho, a, col=(255, 255, 255)):
+    """Raya de luz con la cabeza brillante y la cola que se desvanece."""
+    n = 12
+    for k in range(n):
+        f0, f1 = k / n, (k + 1) / n
+        x0, y0 = x - math.cos(ang) * largo * f0, y - math.sin(ang) * largo * f0
+        x1, y1 = x - math.cos(ang) * largo * f1, y - math.sin(ang) * largo * f1
+        d.line([(x0, y0), (x1, y1)], fill=col + (int(a * (1 - f0) ** 1.5),), width=max(1, int(ancho * (1 - f0 * 0.7))))
+    d.ellipse([x - ancho, y - ancho, x + ancho, y + ancho], fill=(255, 255, 240, a))
+
+
+def lluvia_meteoros(img, v, t, dur, estilo):
+    """Meteoros que salen de un mismo punto del cielo (el radiante) y cruzan la pantalla."""
+    import random
+    d = ImageDraw.Draw(img)
+    rx, ry = float(v.get("rx", 840)), float(v.get("ry", 660))
+    # el radiante: un brillo suave
+    from PIL import ImageFilter
+    halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(halo).ellipse([rx - 60, ry - 60, rx + 60, ry + 60], fill=(140, 200, 255, 90))
+    img.alpha_composite(halo.filter(ImageFilter.GaussianBlur(30)))
+    d = ImageDraw.Draw(img)
+    per = 1.0
+    cols = [(255, 255, 255), (190, 225, 255), (255, 230, 180)]
+    for k in range(int(t / 0.16) + 1):
+        t0 = k * 0.16
+        f = (t - t0) / per
+        if f < 0 or f > 1:
+            continue
+        rnd = random.Random(k * 31 + 7)
+        ang = math.radians(rnd.uniform(95, 200))                 # en abanico desde el radiante
+        dist = rnd.uniform(60, 200) + 820 * f
+        x, y = rx + math.cos(ang) * dist, ry + math.sin(ang) * dist
+        a = int(255 * math.sin(math.pi * f))
+        _meteoro(d, x, y, ang, 140 + 220 * f, 9 if k % 6 == 0 else 5, a, cols[k % 3])
+    d.text((rx, ry - 80), "radiante", font=_f(estilo, 30), fill=(170, 210, 255, 220), anchor="mm")
+    return img
+
+
+def orbita_restos(img, v, t, dur, estilo):
+    """El Sol, la órbita de la Tierra y la órbita alargada del asteroide con su estela de polvo;
+    la Tierra avanza y cruza la estela."""
+    d = ImageDraw.Draw(img)
+    cx, cy = 540, 980
+    from PIL import ImageFilter
+    sol = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sol).ellipse([cx - 90, cy - 90, cx + 90, cy + 90], fill=(255, 200, 80, 160))
+    img.alpha_composite(sol.filter(ImageFilter.GaussianBlur(30)))
+    d = ImageDraw.Draw(img)
+    d.ellipse([cx - 46, cy - 46, cx + 46, cy + 46], fill=(255, 214, 110, 255))
+    R = 300
+    for k in range(90):                                         # órbita de la Tierra, punteada
+        a0 = 2 * math.pi * k / 90
+        d.arc([cx - R, cy - R, cx + R, cy + R], math.degrees(a0), math.degrees(a0) + 2, fill=(140, 170, 220, 200), width=3)
+    # órbita del asteroide: elipse alargada inclinada, con polvo a lo largo
+    ea, eb, inc = 430, 150, math.radians(-35)
+    ex, ey = cx + 230 * math.cos(inc), cy + 230 * math.sin(inc)
+
+    def pe(u):
+        x, y = ea * math.cos(u), eb * math.sin(u)
+        return ex + x * math.cos(inc) - y * math.sin(inc), ey + x * math.sin(inc) + y * math.cos(inc)
+    import random
+    rnd = random.Random(4)
+    p = ease(min(1, t / 1.2))
+    for k in range(380):
+        u = rnd.uniform(0, 2 * math.pi)
+        if rnd.random() > p:
+            continue
+        x, y = pe(u)
+        x, y = x + rnd.gauss(0, 9), y + rnd.gauss(0, 9)
+        r = rnd.choice([1.5, 2, 2.5])
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(200, 170, 255, 190))
+    ua = t * 0.5
+    ax, ay = pe(ua)
+    d.polygon([(ax - 14, ay - 6), (ax - 2, ay - 15), (ax + 14, ay - 4), (ax + 10, ay + 12), (ax - 8, ay + 13)], fill=(150, 140, 130, 255))
+    f = _f(estilo, 30)
+    d.text((ax + 22, ay - 30), "2003 EH1", font=f, fill=(210, 190, 255, 255))
+    # la Tierra avanza hacia la estela
+    ang = math.radians(150) + 0.35 * ease(min(1, t / max(1.0, dur * 0.8)))
+    tx, ty = cx + R * math.cos(ang), cy + R * math.sin(ang)
+    from . import vector as V
+    V.tierra(img, tx, ty, 34)
+    d = ImageDraw.Draw(img)
+    d.text((tx, ty + 56), "Tierra", font=f, fill=(170, 210, 255, 255), anchor="mm")
+    if t > dur * 0.6:                                           # destellos al cruzar
+        a = int(255 * min(1, (t - dur * 0.6) / 0.4))
+        for k in range(6):
+            q = (t * 2 + k / 6) % 1
+            _meteoro(d, tx - 40 + k * 14, ty - 60 - 50 * q, math.radians(60), 40, 3, int(a * (1 - q)))
+    return img
+
+
+def bola_fuego(img, v, t, dur, estilo):
+    """El borde de la Tierra con su capa de aire; un granito entra, se enciende y deja una estela."""
+    d = ImageDraw.Draw(img)
+    from PIL import ImageFilter
+    cx, cy, R = 540, 2350, 1250
+    aire = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(aire).ellipse([cx - R - 60, cy - R - 60, cx + R + 60, cy + R + 60], fill=(90, 170, 255, 120))
+    img.alpha_composite(aire.filter(ImageFilter.GaussianBlur(28)))
+    d = ImageDraw.Draw(img)
+    d.ellipse([cx - R, cy - R, cx + R, cy + R], fill=(30, 70, 120, 255))
+    d.ellipse([cx - R, cy - R, cx + R, cy + R], outline=(150, 210, 255, 255), width=4)
+    # la Costa vista desde arriba, en verde
+    d.chord([cx - R + 200, cy - R + 20, cx + R - 300, cy + R], 225, 290, fill=(70, 130, 80, 255))
+    p = min(1, t / max(1.0, dur * 0.75))
+    x0, y0, x1, y1 = 980, 520, 300, 1180
+    x, y = x0 + (x1 - x0) * p, y0 + (y1 - y0) * p
+    caliente = max(0, (p - 0.35) / 0.65)
+    ang = math.atan2(y1 - y0, x1 - x0)
+    if caliente > 0:
+        glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        dg = ImageDraw.Draw(glow)
+        r = 30 + 60 * caliente
+        dg.ellipse([x - r, y - r, x + r, y + r], fill=(255, 170, 70, int(200 * caliente)))
+        img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(18)))
+        d = ImageDraw.Draw(img)
+        _meteoro(d, x, y, ang, 160 + 420 * caliente, int(6 + 10 * caliente), 255, (255, 220, 150))
+    d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=(255, 250, 230, 255))
+    f = _f(estilo, 34)
+    if p < 0.35:
+        d.text((x + 24, y - 40), "granito de polvo", font=f, fill=(230, 230, 250, 255))
+    elif p > 0.55:
+        a = int(255 * min(1, (p - 0.55) / 0.2))
+        _sombra_texto(d, (540, 760), "¡Bola de fuego!", _f(estilo, 56), (255, 190, 90), a, sombra=4, borde=4)
+    return img
+
+
+def fecha_pico(img, v, t, dur, estilo):
+    """Dos calendarios (domingo 3 y lunes 4 de enero) unidos por una flecha, y una luna menguante fina."""
+    from . import vector as V
+    d = ImageDraw.Draw(img)
+    for k, (dia, sem) in enumerate((("3", "DOMINGO"), ("4", "LUNES"))):
+        p = salto((t - 0.2 - k * 0.4) / 0.5)
+        if p <= 0:
+            continue
+        cx = 330 + k * 420
+        V.calendario(img, cx, 920, "ENE", dia, max(0.01, 1.4 * p))
+        d = ImageDraw.Draw(img)
+        _sombra_texto(d, (cx, 1110), sem, _f(estilo, 40), (245, 247, 252), int(255 * min(1, p)), sombra=3, borde=3)
+    if t > 0.9:
+        a = int(255 * min(1, (t - 0.9) / 0.4))
+        d.line([(480, 920), (600, 920)], fill=(250, 196, 80, a), width=10)
+        d.polygon([(600, 900), (632, 920), (600, 940)], fill=(250, 196, 80, a))
+    if t > dur * 0.45:
+        a = int(255 * min(1, (t - dur * 0.45) / 0.5))
+        mx, my = 540, 1300
+        luna = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        dl = ImageDraw.Draw(luna)
+        dl.ellipse([mx - 60, my - 60, mx + 60, my + 60], fill=(245, 236, 200, a))
+        dl.ellipse([mx - 38, my - 66, mx + 82, my + 54], fill=(0, 0, 0, 0))
+        img.alpha_composite(luna)
+        d = ImageDraw.Draw(img)
+        _sombra_texto(d, (mx, my + 110), "Luna fina: casi no estorba", _f(estilo, 40), (245, 236, 200), a, sombra=3, borde=4)
+    return img
+
+
+def cielo_noreste(img, v, t, dur, estilo):
+    """Playa de noche: el radiante asoma por el noreste y salen meteoros; una persona mira acostada en la arena."""
+    import random
+    d = ImageDraw.Draw(img)
+    hor = 1320
+    # mar y arena
+    d.rectangle([0, hor, 1080, 1460], fill=(14, 30, 60, 255))
+    for k in range(6):
+        y = hor + 18 + k * 22
+        d.line([(0, y + 4 * math.sin(t + k)), (1080, y - 4 * math.sin(t + k))], fill=(40, 70, 110, 160), width=2)
+    d.rectangle([0, 1460, 1080, 1920], fill=(46, 42, 66, 255))
+    for x0 in (60, 960):                                        # palmas en silueta
+        d.line([(x0, 1500), (x0 + 30, 1180)], fill=(16, 16, 30, 255), width=14)
+        for a in range(7):
+            ang = math.pi * (-0.05 + a * 0.185)
+            pts = [(x0 + 30 + 130 * math.cos(ang) * q, 1180 - 40 * math.sin(ang) * q + 70 * q * q) for q in (0, 0.33, 0.66, 1)]
+            d.line(pts, fill=(16, 16, 30, 255), width=12, joint="curve")
+    # brújula
+    f = _f(estilo, 34)
+    for lab, x in (("N", 360), ("NE", 720), ("E", 1020)):
+        d.line([(x, hor - 12), (x, hor + 12)], fill=(200, 210, 230, 220), width=3)
+        d.text((x, hor + 40), lab, font=f, fill=(200, 210, 230, 230), anchor="mm")
+    # el radiante sube despacio sobre el noreste
+    sube = ease(min(1, t / max(1.0, dur * 0.5)))
+    rx, ry = 700, hor - 80 - 340 * sube
+    from PIL import ImageFilter
+    halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(halo).ellipse([rx - 70, ry - 70, rx + 70, ry + 70], fill=(150, 210, 255, int(160 * sube)))
+    img.alpha_composite(halo.filter(ImageFilter.GaussianBlur(26)))
+    d = ImageDraw.Draw(img)
+    if sube > 0.3:
+        for k in range(int(t / 0.22) + 1):
+            f0 = (t - k * 0.22) / 0.8
+            if f0 < 0 or f0 > 1:
+                continue
+            rnd = random.Random(k * 13 + 1)
+            ang = rnd.uniform(math.pi * 1.05, math.pi * 1.95)          # hacia arriba, en abanico
+            dist = 60 + 560 * f0
+            x, y = rx + math.cos(ang) * dist, ry + math.sin(ang) * dist
+            _meteoro(d, x, y, ang, 120 + 160 * f0, 6, int(255 * math.sin(math.pi * f0)))
+    # persona acostada mirando
+    px, py = 640, 1660
+    d.ellipse([px - 120, py - 8, px + 140, py + 40], fill=(200, 80, 70, 255))            # toalla
+    d.ellipse([px - 110, py - 26, px - 60, py + 18], fill=(150, 100, 70, 255))            # cabeza
+    d.rounded_rectangle([px - 60, py - 18, px + 90, py + 18], radius=18, fill=(60, 120, 180, 255))
+    d.line([(px + 90, py), (px + 150, py + 6)], fill=(150, 100, 70, 255), width=14)
+    hora = v.get("hora")
+    if hora:
+        _sombra_texto(d, (540, 1790), hora, _f(estilo, 44), (250, 196, 80), sombra=3, borde=4)
+    return img

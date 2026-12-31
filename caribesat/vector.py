@@ -219,7 +219,32 @@ def _fondo_amanecer(t):
     return img
 
 
+def _fondo_espacio(t):
+    if "espacio" not in _FONDOS:
+        base = _degradado([(0, (4, 6, 20)), (0.5, (10, 12, 36)), (1, (18, 14, 44))]).convert("RGBA")
+        neb = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dn = ImageDraw.Draw(neb)
+        rnd = random.Random(33)
+        for col in [(120, 60, 180), (40, 140, 170), (200, 80, 140), (60, 90, 200)]:
+            for _ in range(3):
+                x, y, r = rnd.uniform(-100, W + 100), rnd.uniform(100, H - 300), rnd.uniform(180, 380)
+                dn.ellipse([x - r, y - r * 0.7, x + r, y + r * 0.7], fill=col + (60,))
+        base.alpha_composite(neb.filter(ImageFilter.GaussianBlur(120)))
+        _FONDOS["espacio"] = base
+        _FONDOS["espacio_est"] = [(rnd.uniform(0, W), rnd.uniform(0, H), rnd.choice([1, 1.5, 2, 2.5, 3.5]), rnd.uniform(0, 6.3))
+                                  for _ in range(260)]
+    img = _FONDOS["espacio"].copy()
+    d = ImageDraw.Draw(img)
+    for x, y, r, ph in _FONDOS["espacio_est"]:
+        a = int(90 + 150 * (0.5 + 0.5 * math.sin(t * 1.7 + ph)))
+        y = (y + t * 6 * r) % H                      # deriva lenta, las estrellas grandes más rápido
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, a))
+    return img
+
+
 def fondo(t):
+    if TEMA == "espacio":
+        return _fondo_espacio(t)
     if TEMA == "amanecer":
         return _fondo_amanecer(t)
     if TEMA == "rio":

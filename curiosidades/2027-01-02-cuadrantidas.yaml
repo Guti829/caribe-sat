@@ -1,0 +1,33 @@
+# Curiosidad: las Cuadrántidas, la primera lluvia de estrellas de 2027 (pico la noche del 3 al 4 de enero).
+titulo: "La primera lluvia de estrellas de 2027"
+gancho: "La primera lluvia de estrellas de 2027"
+sorpresa: "Su nombre viene de una constelación que ya no existe: el Cuadrante Mural, que hoy no aparece en los mapas del cielo."
+sorpresa_voz: "Y un dato sorpresa: su nombre viene de una constelación que ya no existe, el Cuadrante Mural. Hoy ya no aparece en los mapas del cielo."
+estilo: vector
+fondo: espacio
+aprobado: false
+publicar_desde: 2027-01-01
+descripcion: "Las Cuadrántidas llegan a su punto más alto la noche del domingo 3 de enero. Desde la Costa, la mejor hora es la madrugada del lunes 4, mirando al noreste."
+pregunta: "¿Desde qué playa la verías tú?"
+hashtags: ["#CaribeSat", "#Cuadrántidas", "#LluviaDeEstrellas", "#Astronomía", "#CaribeColombiano"]
+fuentes:
+  - nombre: "NASA, Quadrantids: vienen del asteroide 2003 EH1, quizás un cometa muerto; entran a unos 40,4 km por segundo; el pico dura pocas horas; dejan bolas de fuego; el nombre viene de Quadrans Muralis, constelación que ya no se reconoce"
+    url: "https://science.nasa.gov/solar-system/meteors-meteorites/Quadrantids/"
+  - nombre: "EarthSky: pico previsto el 4 de enero de 2027 hacia las 3:30 UTC (10:30 p. m. del domingo 3 en Colombia); luna menguante, nueva el 7 de enero; el radiante sale por el norte-noreste después de la medianoche y está más alto antes del amanecer"
+    url: "https://earthsky.org/astronomy-essentials/everything-you-need-to-know-quadrantid-meteor-shower/"
+creditos: "Ilustraciones de CaribeSat. Datos: NASA y EarthSky."
+escenas:
+  - voz: "¿Sabías que la primera lluvia de estrellas de 2027 viene de una roca que quizás fue un cometa muerto? Se llaman Cuadrántidas."
+    min_dur: 6
+    visual: {tipo: lluvia_meteoros, titular: ["La primera lluvia", "de estrellas de 2027"]}
+  - voz: "Cada enero, la Tierra cruza los restos que dejó el asteroide 2003 EH1. Esos granitos entran a la atmósfera a unos 40 kilómetros por segundo."
+    min_dur: 8
+    visual: {tipo: orbita_restos, titular: ["La Tierra cruza", "un camino de polvo"]}
+  - voz: "Se queman al chocar con el aire y dejan rayas de luz. A veces, bolas de fuego."
+    visual: {tipo: bola_fuego, titular: ["Rayas de luz y", "bolas de fuego"]}
+  - voz: "El pico dura pocas horas: la noche del domingo 3 de enero. Y la luna, que va casi en nueva, no estorba."
+    visual: {tipo: fecha_pico, titular: ["¿Cuándo", "mirar?"]}
+  - voz: "Desde el Caribe colombiano, el punto de donde salen asoma después de la medianoche. Por eso la mejor hora es la madrugada del lunes 4, antes del amanecer, mirando al noreste y lejos de las luces."
+    min_dur: 9
+    visual: {tipo: cielo_noreste, hora: "Lunes 4, antes del amanecer", titular: ["Mira hacia", "el noreste"]}
+cierre_voz: "¿Desde qué playa la verías tú? Cuéntanos."

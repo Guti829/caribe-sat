@@ -553,7 +553,8 @@ def _vector_escena(e, c, claves):
         extras.append(lambda img, t, dur, v=v: X.mapa_3d(img, v, t, dur, "vector"))
     elif tipo == "muneco":
         extras.append(lambda img, t, dur, v=v: X.muneco(img, v, t, dur, "vector"))
-    elif tipo in ("ano_nuevo", "linea_tiempo", "puerta", "uvas", "maleta", "papas"):
+    elif tipo in ("ano_nuevo", "linea_tiempo", "puerta", "uvas", "maleta", "papas",
+                  "lluvia_meteoros", "orbita_restos", "bola_fuego", "fecha_pico", "cielo_noreste"):
         extras.append(lambda img, t, dur, v=v, f=getattr(X, tipo): f(img, v, t, dur, "vector"))
     elif tipo == "barco_rio":
         extras.append(lambda img, t, dur, v=v: X.barco_rio(img, v, t, dur, "vector"))
