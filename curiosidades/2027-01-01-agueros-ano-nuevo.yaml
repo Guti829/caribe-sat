@@ -1,0 +1,44 @@
+# Especial del 1 de enero: agüeros para recibir el año y de dónde viene celebrar el 31.
+titulo: "¿Por qué celebramos la noche del 31?"
+gancho: "¿Por qué celebramos la noche del 31?"
+sorpresa: "Lo de las doce uvas viene de España: ya en 1882 los periódicos de Madrid hablaban de comerlas en Nochevieja, y en 1909 una gran cosecha en Alicante las volvió costumbre."
+sorpresa_voz: "Y un dato sorpresa: lo de las doce uvas viene de España. Ya en 1882 los periódicos de Madrid hablaban de comerlas en Nochevieja, y en 1909 una gran cosecha en Alicante las volvió costumbre."
+estilo: vector
+fondo: amanecer
+aprobado: false
+publicar_desde: 2027-01-01
+descripcion: "El año empieza el 1 de enero por un calendario de Roma, y en la Costa lo recibimos con agüeros: doce uvas, la maleta por la cuadra, ropa interior amarilla y las tres papas debajo de la cama."
+pregunta: "¿Cuál agüero hiciste tú?"
+hashtags: ["#FelizAñoNuevo", "#Agüeros", "#AñoNuevo2027", "#CostaCaribe", "#CaribeColombiano"]
+fuentes:
+  - nombre: "National Geographic, diciembre de 2023: el año romano empezaba en marzo; con el calendario juliano de Julio César (45 a. C.) empezó el 1 de enero; enero viene de Jano, dios de los comienzos; reforma gregoriana de 1582"
+    url: "https://www.nationalgeographicla.com/historia/2023/12/por-que-antes-el-ano-nuevo-empezaba-en-marzo"
+  - nombre: "El Tiempo: agüeros del 31 en Colombia (ropa interior amarilla, maleta por la cuadra, doce uvas, lentejas, tres papas debajo de la cama)"
+    url: "https://www.eltiempo.com/historias-el-tiempo/agueros-para-el-31-de-diciembre-en-colombia-642194"
+  - nombre: "El Heraldo, 31 de diciembre de 2024: agüeros para recibir el año"
+    url: "https://www.elheraldo.co/sociedad/2024/12/31/agueros-para-tener-un-2025-lleno-prosperidad/"
+  - nombre: "Infobae, 29 de diciembre de 2023: las uvas de Alicante; la leyenda de 1909 y menciones en periódicos de 1882"
+    url: "https://www.infobae.com/espana/2023/12/29/la-region-alicantina-donde-nacen-las-uvas-con-las-que-despedimos-el-ano/"
+creditos: "Ilustraciones de CaribeSat."
+escenas:
+  - voz: "¡Feliz 2027! ¿Sabes por qué celebramos la noche del 31? La historia empieza en Roma."
+    min_dur: 5
+    visual: {tipo: ano_nuevo, de: "2026", a: "2027", titular: ["¿Por qué celebramos", "la noche del 31?"]}
+  - voz: "Al principio, el año romano empezaba en marzo. Con el calendario de Julio César, en el año 45 antes de Cristo, pasó a empezar el 1 de enero."
+    visual:
+      tipo: linea_tiempo
+      titular: ["Un calendario", "de Roma"]
+      hitos:
+        - {cuando: "Antes", que: "El año empezaba en marzo"}
+        - {cuando: "45 a. C.", que: "Julio César: 1 de enero"}
+        - {cuando: "1582", que: "Calendario gregoriano"}
+  - voz: "Enero viene de Jano, el dios romano de los comienzos. Por eso la noche del 31 es especial: se cierra un año y se abre otro."
+    visual: {tipo: puerta, titular: ["Enero viene", "de Jano"]}
+  - voz: "En la Costa lo recibimos con agüeros. A la medianoche, muchos se comen doce uvas, una por cada mes, pidiendo un deseo."
+    visual: {tipo: uvas, titular: ["Doce uvas,", "doce deseos"]}
+  - voz: "Otros le dan la vuelta a la cuadra con una maleta, para que el año traiga viajes. Y hay quien estrena ropa interior amarilla, para la abundancia."
+    visual: {tipo: maleta, titular: ["La maleta", "por la cuadra"]}
+  - voz: "Y uno para las primeras horas del año: tres papas debajo de la cama. En la mañana del primero se saca una sin mirar, y si sale sin pelar, dicen que el año viene con plata."
+    min_dur: 8
+    visual: {tipo: papas, titular: ["Las tres papas", "de la mañana"]}
+cierre_voz: "¿Cuál agüero hiciste tú? Cuéntanos. ¡Feliz año desde CaribeSat!"

@@ -937,3 +937,237 @@ def pueblo_colonial(img: Image.Image, v: dict, t: float, dur: float, estilo: str
             d = ImageDraw.Draw(img)
             d.ellipse([fx - 14, suelo - 138, fx + 14, suelo - 110], fill=(255, 226, 150, a))
     return img
+
+
+# ================================================================ año nuevo: escenas ilustradas
+def _sombra_texto(d, xy, txt, f, col, a=255, anchor="mm", sombra=8, borde=0):
+    d.text((xy[0] + sombra * 0.6, xy[1] + sombra), txt, font=f, fill=(0, 0, 0, int(a * 0.4)), anchor=anchor)
+    d.text(xy, txt, font=f, fill=col + (a,), anchor=anchor,
+           **({"stroke_width": borde, "stroke_fill": (30, 22, 50, a)} if borde else {}))
+
+
+def ano_nuevo(img, v, t, dur, estilo):
+    """El año viejo se va hacia arriba y entra el nuevo con un estallido de confeti."""
+    d = ImageDraw.Draw(img)
+    f = _f(estilo, 230)
+    cambio = 1.2
+    p = ease(min(1, max(0, (t - cambio) / 0.7)))
+    if p < 1:
+        _sombra_texto(d, (540, 900 - 260 * p), v.get("de", ""), f, (200, 205, 225), int(255 * (1 - p)))
+    if p > 0:
+        _sombra_texto(d, (540, 900 + 260 * (1 - p)), v.get("a", ""), f, (250, 196, 80), int(255 * p))
+    if t > cambio + 0.4:
+        import random
+        q = t - cambio - 0.4
+        rnd = random.Random(7)
+        cols = [(255, 200, 80), (255, 100, 130), (110, 205, 255), (130, 240, 150), (220, 150, 255)]
+        for k in range(90):
+            ang = rnd.uniform(0, 2 * math.pi)
+            vel = rnd.uniform(300, 760)
+            x = 540 + math.cos(ang) * vel * min(q, 1.4)
+            y = 900 + math.sin(ang) * vel * min(q, 1.4) + 260 * q * q
+            if y > 1420:
+                continue
+            w, h = rnd.uniform(10, 18), rnd.uniform(5, 9)
+            gi = q * rnd.uniform(4, 9)
+            pts = [(x + w * math.cos(gi + a) * (1 if i % 2 else 0.5), y + h * math.sin(gi + a)) for i, a in
+                   enumerate((0, math.pi / 2, math.pi, 3 * math.pi / 2))]
+            d.polygon(pts, fill=cols[k % len(cols)] + (230,))
+    return img
+
+
+def linea_tiempo(img, v, t, dur, estilo):
+    """Línea de tiempo vertical: cada hito entra con su punto, su fecha y una línea de texto."""
+    d = ImageDraw.Draw(img)
+    hitos = v.get("hitos", [])
+    n = max(1, len(hitos))
+    y0, y1 = 620, 1300
+    paso = (y1 - y0) / max(1, n - 1)
+    largo = ease(min(1, t / max(0.8, dur * 0.85)))
+    d.line([(250, y0), (250, y0 + (y1 - y0) * largo)], fill=(255, 255, 255, 170), width=6)
+    fa, ft = _f(estilo, 66), _f(estilo, 46, "SemiBold")
+    for k, h in enumerate(hitos):
+        tk = k * dur * 0.8 / n + 0.2
+        p = salto((t - tk) / 0.5)
+        if p <= 0:
+            continue
+        y = y0 + paso * k
+        r = 22 * p
+        d.ellipse([250 - r - 8, y - r - 8, 250 + r + 8, y + r + 8], fill=(250, 196, 80, 90))
+        d.ellipse([250 - r, y - r, 250 + r, y + r], fill=(250, 196, 80, 255), outline=(255, 255, 255, 255), width=4)
+        x = 300 + (1 - p) * 120
+        a = int(255 * min(1, p))
+        _sombra_texto(d, (x, y - 34), h.get("cuando", ""), fa, (250, 196, 80), a, anchor="lm", sombra=5, borde=4)
+        _sombra_texto(d, (x, y + 36), h.get("que", ""), ft, (245, 247, 252), a, anchor="lm", sombra=4, borde=4)
+    return img
+
+
+def puerta(img, v, t, dur, estilo):
+    """Una puerta romana que se abre y deja salir la luz del año nuevo."""
+    d = ImageDraw.Draw(img)
+    cx, base, ancho, alto = 540, 1400, 440, 640
+    top = base - alto
+    entra = salto(min(1, t / 0.5))
+    if entra <= 0:
+        return img
+    # marco de piedra con arco
+    d.rectangle([cx - ancho / 2 - 50, top + 60, cx + ancho / 2 + 50, base], fill=(214, 200, 176, 255))
+    d.ellipse([cx - ancho / 2 - 50, top - 170, cx + ancho / 2 + 50, top + 290], fill=(214, 200, 176, 255))
+    for k in range(-3, 4):
+        d.line([(cx + k * 70, top - 160 + abs(k) * 22), (cx + k * 60, top - 100 + abs(k) * 16)], fill=(180, 164, 140, 255), width=4)
+    # hueco con luz
+    abre = ease(min(1, max(0, (t - 0.5) / max(0.8, dur * 0.5))))
+    luz = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    dl = ImageDraw.Draw(luz)
+    dl.rectangle([cx - ancho / 2, top + 60, cx + ancho / 2, base], fill=(255, 236, 170, 255))
+    dl.ellipse([cx - ancho / 2, top - 160, cx + ancho / 2, top + 280], fill=(255, 236, 170, 255))
+    img.alpha_composite(luz)
+    if abre > 0:
+        from PIL import ImageFilter
+        rayo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(rayo).polygon([(cx - ancho / 2, base), (cx + ancho / 2, base), (cx + 420, 1700), (cx - 420, 1700)],
+                                     fill=(255, 230, 160, int(150 * abre)))
+        img.alpha_composite(rayo.filter(ImageFilter.GaussianBlur(20)))
+    d = ImageDraw.Draw(img)
+    # dos hojas de madera que giran hacia afuera
+    for lado in (-1, 1):
+        w = ancho / 2 * (1 - 0.85 * abre)
+        x_bisagra = cx + lado * ancho / 2
+        x_borde = x_bisagra - lado * w
+        sesgo = 40 * abre
+        pts = [(x_bisagra, top - 40), (x_borde, top - 40 + sesgo), (x_borde, base - sesgo), (x_bisagra, base)]
+        d.polygon(pts, fill=(120, 70, 40, 255), outline=(80, 44, 26, 255))
+        for k in range(1, 4):
+            yy = top - 40 + (base - top + 40) * k / 4
+            d.line([(x_bisagra, yy), (x_borde, yy + sesgo * (0.5 - k / 4))], fill=(86, 50, 30, 255), width=5)
+    f = _f(estilo, 54)
+    a = int(255 * ease(min(1, max(0, (t - dur * 0.5) / 0.6))))
+    if a:
+        _sombra_texto(d, (cx, top + 420), v.get("a", "2027"), f, (120, 70, 40), a, sombra=0)
+    return img
+
+
+def uvas(img, v, t, dur, estilo):
+    """Racimo de doce uvas: cada una aparece con su número, como una campanada."""
+    d = ImageDraw.Draw(img)
+    pos = []
+    filas = [4, 3, 3, 2]
+    y = 720
+    for i, n in enumerate(filas):
+        for k in range(n):
+            pos.append((540 + (k - (n - 1) / 2) * 116 + (i % 2) * 8, y))
+        y += 112
+    pos.append((540, y))
+    pos = pos[:12]
+    d.line([(540, 640), (560, 560), (620, 530)], fill=(110, 80, 50, 255), width=12)
+    d.polygon([(560, 580), (680, 520), (720, 590), (620, 640)], fill=(90, 170, 90, 255))
+    ventana = max(1.0, dur * 0.8)
+    for k, (x, y) in enumerate(pos):
+        tk = 0.3 + k * ventana / 12
+        p = salto((t - tk) / 0.35)
+        if p <= 0:
+            continue
+        r = 56 * p
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(122, 60, 140, 255), outline=(80, 30, 100, 255), width=3)
+        d.ellipse([x - r * 0.55, y - r * 0.6, x - r * 0.1, y - r * 0.2], fill=(210, 170, 230, 200))
+        if p > 0.8:
+            d.text((x, y + 6), str(k + 1), font=_f(estilo, 40), fill=(255, 255, 255, 255), anchor="mm")
+    hechas = sum(1 for k in range(12) if t >= 0.3 + k * ventana / 12)
+    f = _f(estilo, 44)
+    _sombra_texto(d, (540, 1250), f"{hechas} de 12", f, (250, 196, 80), 255 if hechas else 0, sombra=4, borde=5)
+    return img
+
+
+def maleta(img, v, t, dur, estilo):
+    """Una cuadra vista desde arriba y una maleta que le da la vuelta, dejando su rastro."""
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = 260, 640, 820, 1200
+    d.rounded_rectangle([x0 - 70, y0 - 70, x1 + 70, y1 + 70], radius=60, fill=(70, 74, 92, 230))   # calle
+    d.rounded_rectangle([x0, y0, x1, y1], radius=24, fill=(120, 170, 110, 255))                    # manzana
+    cols = [(236, 178, 72), (226, 120, 98), (120, 176, 200), (238, 214, 160), (230, 150, 170), (150, 196, 130)]
+    for k in range(3):
+        for j in range(3):
+            hx, hy = x0 + 40 + k * 175, y0 + 40 + j * 175
+            d.rectangle([hx, hy, hx + 130, hy + 130], fill=cols[(k + j * 2) % 6] + (255,))
+            d.polygon([(hx - 8, hy + 30), (hx + 65, hy - 18), (hx + 138, hy + 30)], fill=(176, 84, 56, 255))
+    # recorrido por la calle, en sentido horario
+    m = 35
+    pts = [(x0 - m, y0 - m), (x1 + m, y0 - m), (x1 + m, y1 + m), (x0 - m, y1 + m), (x0 - m, y0 - m)]
+    tramos = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
+    total = sum(tramos)
+    p = ease(min(1, max(0, (t - 0.4) / max(1.0, dur * 0.8))))
+    falta = total * p
+    rastro = [pts[0]]
+    pos = pts[0]
+    for a, b, l in zip(pts, pts[1:], tramos):
+        if falta <= 0:
+            break
+        q = min(1, falta / l)
+        pos = (a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q)
+        rastro.append(pos)
+        falta -= l
+    for a, b in zip(rastro, rastro[1:]):
+        L = math.dist(a, b)
+        for s in range(0, int(L), 26):
+            f0, f1 = s / L, min(1, (s + 14) / L)
+            d.line([(a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0), (a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1)],
+                   fill=(250, 196, 80, 255), width=6)
+    x, y = pos
+    sal = 6 * abs(math.sin(t * 10))
+    d.rounded_rectangle([x - 34, y - 52 - sal, x + 34, y + 12 - sal], radius=10, fill=(214, 74, 64, 255), outline=(150, 40, 36, 255), width=3)
+    d.rounded_rectangle([x - 14, y - 66 - sal, x + 14, y - 50 - sal], radius=6, outline=(60, 40, 40, 255), width=5)
+    d.line([(x - 34, y - 20 - sal), (x + 34, y - 20 - sal)], fill=(250, 220, 120, 255), width=5)
+    if p >= 1:
+        d.rounded_rectangle([290, 880, 790, 960], radius=40, fill=(30, 22, 50, 235))
+        _sombra_texto(d, (540, 920), "¡Vuelta completa!", _f(estilo, 46), (250, 196, 80), sombra=0)
+    # ropa interior amarilla: aparece al final, en un tendedero
+    a = int(255 * ease(min(1, max(0, (t - dur * 0.62) / 0.5))))
+    if a:
+        y = 1290
+        d.line([(200, y + 8), (880, y - 4)], fill=(240, 240, 240, a), width=4)
+        for k, cx in enumerate((360, 720)):
+            d.polygon([(cx - 95, y + 4), (cx + 95, y + 2), (cx + 66, y + 80), (cx + 14, y + 104), (cx - 14, y + 104), (cx - 66, y + 80)],
+                      fill=(250, 210, 60, a), outline=(200, 150, 30, a))
+            d.rectangle([cx - 10, y - 14, cx + 10, y + 18], fill=(230, 230, 230, a))
+        _sombra_texto(d, (540, y - 60), "Ropa interior amarilla", _f(estilo, 40), (250, 210, 60), a, sombra=0, borde=5)
+    return img
+
+
+def papas(img, v, t, dur, estilo):
+    """Tres papas debajo de la cama; en la mañana se saca una sin mirar y sale la que no está pelada."""
+    d = ImageDraw.Draw(img)
+    # cama
+    d.rounded_rectangle([170, 760, 910, 960], radius=30, fill=(236, 236, 246, 255))
+    d.rounded_rectangle([190, 740, 400, 800], radius=26, fill=(250, 250, 255, 255))
+    d.rectangle([170, 940, 910, 990], fill=(130, 84, 54, 255))
+    d.rectangle([170, 620, 210, 1290], fill=(110, 70, 44, 255))
+    d.rectangle([870, 820, 910, 1290], fill=(110, 70, 44, 255))
+    d.rectangle([210, 990, 870, 1290], fill=(30, 26, 44, 200))                       # sombra debajo
+    tipos = [("pelada", (240, 224, 170), False), ("media", (210, 170, 110), True), ("entera", (170, 120, 70), True)]
+    saca = ease(min(1, max(0, (t - dur * 0.5) / 1.2)))
+    elegida = 2
+    for k, (nombre, col, cascara) in enumerate(tipos):
+        p = salto((t - 0.3 - k * 0.4) / 0.45)
+        if p <= 0:
+            continue
+        cx, cy = 340 + k * 200, 1180
+        if k == elegida:
+            cx, cy = cx + (540 - cx) * saca, cy - 560 * saca
+        r = 70 * p
+        d.ellipse([cx - r * 1.15, cy - r * 0.8, cx + r * 1.15, cy + r * 0.8], fill=col + (255,))
+        if nombre == "media":
+            d.chord([cx - r * 1.15, cy - r * 0.8, cx + r * 1.15, cy + r * 0.8], 200, 340, fill=(240, 224, 170, 255))
+        if cascara:
+            for ox, oy in ((-30, -10), (20, 18), (35, -22)):
+                d.ellipse([cx + ox * p - 5, cy + oy * p - 4, cx + ox * p + 5, cy + oy * p + 4], fill=(120, 80, 44, 255))
+    # mano que la saca y destello
+    if saca > 0.05:
+        hx, hy = 540 + 40, 1180 - 560 * saca + 50
+        d.rounded_rectangle([hx - 10, hy, hx + 70, hy + 60], radius=24, fill=(200, 150, 110, 255))
+    if saca >= 1:
+        for k in range(10):
+            a = 2 * math.pi * k / 10 + t
+            d.line([(540 + 100 * math.cos(a), 620 + 80 * math.sin(a)), (540 + 150 * math.cos(a), 620 + 120 * math.sin(a))],
+                   fill=(250, 210, 90, 230), width=6)
+        _sombra_texto(d, (540, 1380), "Sin pelar: ¡año con plata!", _f(estilo, 50), (250, 196, 80), sombra=4, borde=5)
+    return img

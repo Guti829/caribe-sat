@@ -185,7 +185,43 @@ def _fondo_fiesta(t):
     return img
 
 
+def _fondo_amanecer(t):
+    if "amanecer" not in _FONDOS:
+        cielo = _degradado([(0, (14, 20, 56)), (0.35, (52, 50, 112)), (0.6, (186, 104, 140)), (0.72, (250, 160, 120)),
+                            (1, (255, 206, 150))]).convert("RGBA")
+        halo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(halo).ellipse([540 - 380, 1420 - 380, 540 + 380, 1420 + 380], fill=(255, 220, 150, 140))
+        cielo.alpha_composite(halo.filter(ImageFilter.GaussianBlur(100)))
+        _FONDOS["amanecer"] = cielo
+        rnd = random.Random(21)
+        _FONDOS["amanecer_est"] = [(rnd.uniform(0, W), rnd.uniform(0, 700), rnd.choice([1.5, 2, 3]), rnd.uniform(0, 6.3))
+                                   for _ in range(80)]
+    img = _FONDOS["amanecer"].copy()
+    d = ImageDraw.Draw(img)
+    for x, y, r, ph in _FONDOS["amanecer_est"]:           # estrellas que se apagan con el día
+        a = int((60 + 90 * (0.5 + 0.5 * math.sin(t * 2 + ph))) * (1 - y / 800))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, max(0, a)))
+    sube = min(60, t * 1.2)                                # el sol asoma despacio
+    d.ellipse([540 - 150, 1440 - 150 - sube, 540 + 150, 1440 + 150 - sube], fill=(255, 230, 160, 255))
+    for base, col, amp, k, vel in [(1450, (40, 70, 120), 10, 0.003, 0.4), (1520, (52, 96, 140), 14, 0.0025, -0.3),
+                                   (1610, (70, 126, 156), 16, 0.002, 0.35), (1700, (232, 190, 130), 30, 0.0014, 0.0),
+                                   (1800, (206, 158, 100), 36, 0.0011, 0.0)]:
+        pts = [(0, H)]
+        for x in range(0, W + 30, 30):
+            pts.append((x, base + amp * math.sin(x * k * 2 * math.pi + t * vel * 2)))
+        pts.append((W, H))
+        d.polygon(pts, fill=col + (255,))
+    for j in range(12):
+        y = 1460 + j * 16
+        w = 180 - j * 12 + 20 * math.sin(t * 3 + j)
+        if w > 0:
+            d.rounded_rectangle([540 - w / 2, y, 540 + w / 2, y + 5], radius=3, fill=(255, 226, 160, 170 - j * 11))
+    return img
+
+
 def fondo(t):
+    if TEMA == "amanecer":
+        return _fondo_amanecer(t)
     if TEMA == "rio":
         return _fondo_rio(t)
     if TEMA == "fiesta":
