@@ -1,0 +1,35 @@
+# Curiosidad: el perihelio, la noche del sábado 2 de enero de 2027 (la Tierra en su punto más cercano al Sol).
+titulo: "Esta noche estamos lo más cerca del Sol"
+gancho: "Esta noche estamos lo más cerca del Sol"
+sorpresa: "En estos días el Sol se ve un poco más grande que en julio, pero la diferencia es tan pequeña que a simple vista no se nota."
+sorpresa_voz: "Y un dato sorpresa: en estos días el Sol se ve un poco más grande que en julio, pero la diferencia es tan pequeña que a simple vista no se nota."
+estilo: vector
+fondo: sol
+aprobado: false
+publicar_desde: 2027-01-02
+descripcion: "Este sábado 2 de enero en la noche, hora de Colombia, la Tierra pasa por el perihelio, su punto más cercano al Sol: unos 147 millones de kilómetros."
+pregunta: "¿Lo sabías?"
+hashtags: ["#CaribeSat", "#Perihelio", "#Sol", "#Astronomía", "#CaribeColombiano"]
+fuentes:
+  - nombre: "timeanddate: perihelio el 2 de enero de 2027 a las 9:38 p. m. hora del Este (misma hora de Colombia), a 91.406.556 millas; afelio el 5 de julio de 2027, a 94.510.857 millas"
+    url: "https://timeanddate.com/astronomy/perihelion-aphelion-solstice.html"
+  - nombre: "EarthSky: 147.104.592 km; unos 5 millones de km más cerca que en julio; casi 30,3 km por segundo; las estaciones las causa la inclinación del eje; el Sol se ve más grande pero la diferencia no se nota a simple vista"
+    url: "https://earthsky.org/astronomy-essentials/earth-comes-closest-to-sun-every-year-in-early-january/"
+creditos: "Ilustraciones de CaribeSat. Datos: timeanddate y EarthSky."
+escenas:
+  - voz: "Esta noche, la Tierra llega a su punto más cercano al Sol en todo el año. Se llama perihelio."
+    min_dur: 6
+    visual: {tipo: orbita_perihelio, titular: ["Esta noche, lo más", "cerca del Sol"]}
+  - voz: "Será este sábado 2 de enero en la noche, hora de Colombia, a unos 147 millones de kilómetros."
+    visual: {tipo: cifra, valor: 147, unidad: "millones de km", etiqueta: "sábado 2 de enero, en la noche", titular: ["¿A qué distancia", "del Sol?"]}
+  - voz: "En julio estaremos unos 5 millones de kilómetros más lejos. Y en estos días vamos más rápido: a unos 30 kilómetros por segundo."
+    visual:
+      tipo: comparacion
+      titular: ["Enero contra", "julio"]
+      sufijo: " M km"
+      items:
+        - {etiqueta: "Enero", valor: 147.1, destacar: true}
+        - {etiqueta: "Julio", valor: 152.1}
+  - voz: "¿Y por qué en el norte es invierno si estamos más cerca? Porque las estaciones no dependen de la distancia, sino de la inclinación de la Tierra."
+    visual: {tipo: eje_inclinado, titular: ["La culpa es", "de la inclinación"]}
+cierre_voz: "Eso sí, nunca mires el Sol directo. ¿Lo sabías? Cuéntanos."

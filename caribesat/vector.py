@@ -242,7 +242,37 @@ def _fondo_espacio(t):
     return img
 
 
+def _fondo_sol(t):
+    if "sol" not in _FONDOS:
+        base = _degradado([(0, (26, 8, 20)), (0.5, (40, 12, 30)), (1, (14, 6, 24))]).convert("RGBA")
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dg = ImageDraw.Draw(glow)
+        dg.ellipse([-700, -300, 300, 700], fill=(255, 150, 60, 150))
+        dg.ellipse([-500, -120, 120, 500], fill=(255, 200, 90, 200))
+        base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(140)))
+        _FONDOS["sol"] = base
+        rnd = random.Random(44)
+        _FONDOS["sol_est"] = [(rnd.uniform(250, W), rnd.uniform(0, H), rnd.choice([1, 1.5, 2, 2.5]), rnd.uniform(0, 6.3))
+                              for _ in range(150)]
+    img = _FONDOS["sol"].copy()
+    d = ImageDraw.Draw(img)
+    for x, y, r, ph in _FONDOS["sol_est"]:
+        a = int(70 + 130 * (0.5 + 0.5 * math.sin(t * 1.5 + ph)))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 240, 230, a))
+    # rayos suaves que giran desde la esquina del Sol
+    capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dc = ImageDraw.Draw(capa)
+    for k in range(9):
+        a = math.radians(-20 + k * 14) + 0.05 * math.sin(t * 0.6 + k)
+        dc.polygon([(-150, 180), (-150 + 2200 * math.cos(a - 0.03), 180 + 2200 * math.sin(a - 0.03)),
+                    (-150 + 2200 * math.cos(a + 0.03), 180 + 2200 * math.sin(a + 0.03))], fill=(255, 190, 110, 18))
+    img.alpha_composite(capa)
+    return img
+
+
 def fondo(t):
+    if TEMA == "sol":
+        return _fondo_sol(t)
     if TEMA == "espacio":
         return _fondo_espacio(t)
     if TEMA == "amanecer":

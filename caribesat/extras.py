@@ -1381,3 +1381,71 @@ def cielo_noreste(img, v, t, dur, estilo):
     if hora:
         _sombra_texto(d, (540, 1790), hora, _f(estilo, 44), (250, 196, 80), sombra=3, borde=4)
     return img
+
+
+# ================================================================ perihelio
+def orbita_perihelio(img, v, t, dur, estilo):
+    """Órbita de la Tierra (elipse exagerada a propósito, con aviso) con el Sol corrido a un lado;
+    la Tierra llega al punto más cercano, que se marca como perihelio."""
+    from PIL import ImageFilter
+    from . import vector as V
+    d = ImageDraw.Draw(img)
+    cx, cy, a, b = 540, 980, 400, 300
+    c = 150                                              # foco corrido (exagerado)
+    sx, sy = cx - c, cy
+    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse([sx - 130, sy - 130, sx + 130, sy + 130], fill=(255, 180, 70, 170))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(40)))
+    d = ImageDraw.Draw(img)
+    d.ellipse([sx - 70, sy - 70, sx + 70, sy + 70], fill=(255, 214, 110, 255))
+    for k in range(120):                                  # órbita punteada
+        a0 = 360 * k / 120
+        d.arc([cx - a, cy - b, cx + a, cy + b], a0, a0 + 1.5, fill=(200, 190, 230, 210), width=4)
+    # la Tierra va desde arriba a la derecha hasta el punto más cercano (a la izquierda del Sol)
+    p = ease(min(1, t / max(1.0, dur * 0.7)))
+    ang = math.radians(300 - 120 * p)                     # 300° -> 180°
+    ex, ey = cx + a * math.cos(ang), cy - b * math.sin(ang)
+    V.tierra(img, ex, ey, 44)
+    d = ImageDraw.Draw(img)
+    f = _f(estilo, 36)
+    # afelio, al otro lado
+    d.text((cx + a + 10, cy + 60), "julio", font=_f(estilo, 30, "SemiBold"), fill=(200, 190, 230, 230), anchor="mm")
+    if p >= 1:
+        q = (t * 1.2) % 1
+        r = 60 + 60 * q
+        d.ellipse([ex - r, ey - r, ex + r, ey + r], outline=(250, 196, 80, int(255 * (1 - q))), width=4)
+        _sombra_texto(d, (ex + 40, ey - 110), "Perihelio", f, (250, 196, 80), sombra=3, borde=4)
+        d.line([(ex + 44, ey), (sx - 70, sy)], fill=(250, 196, 80, 220), width=4)
+    d.text((540, 1330), "Órbita exagerada para que se note", font=_f(estilo, 26, "SemiBold"), fill=(200, 190, 220, 200), anchor="mm")
+    return img
+
+
+def eje_inclinado(img, v, t, dur, estilo):
+    """La Tierra con su eje inclinado; el Sol a la izquierda ilumina más el hemisferio sur."""
+    from . import vector as V
+    d = ImageDraw.Draw(img)
+    cx, cy, r = 600, 980, 230
+    # la Tierra con el lado de día hacia el Sol (a la izquierda): se dibuja aparte y se voltea
+    capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    V.tierra(capa, W - cx, cy, r, sombra=0.55)
+    img.alpha_composite(capa.transpose(Image.FLIP_LEFT_RIGHT))
+    d = ImageDraw.Draw(img)
+    inc = math.radians(23.4)
+    p = ease(min(1, t / 0.8))
+    l = (r + 110) * p
+    # el polo norte se inclina hacia el lado contrario al Sol: invierno en el norte
+    d.line([(cx + l * math.sin(inc), cy - l * math.cos(inc)), (cx - l * math.sin(inc), cy + l * math.cos(inc))],
+           fill=(255, 255, 255, 230), width=6)
+    # ecuador inclinado
+    d.arc([cx - r, cy - r * 0.25, cx + r, cy + r * 0.25], 0, 180, fill=(255, 255, 255, 120), width=3)
+    f = _f(estilo, 36)
+    if t > 0.6:
+        a = int(255 * min(1, (t - 0.6) / 0.5))
+        _sombra_texto(d, (cx + 170, cy - r - 40), "23,4°", f, (250, 196, 80), a, sombra=3, borde=4)
+        _sombra_texto(d, (cx, cy - r - 120), "Norte: invierno", _f(estilo, 40), (170, 210, 255), a, sombra=3, borde=4)
+        _sombra_texto(d, (cx, cy + r + 90), "Sur: verano", _f(estilo, 40), (255, 190, 110), a, sombra=3, borde=4)
+    for k in range(5):                                    # rayos del Sol desde la izquierda
+        y = cy - 160 + k * 90 + 30
+        x0 = 60 + 30 * ((t * 2 + k * 0.3) % 1)
+        d.line([(x0, y), (x0 + 200, y + 30)], fill=(255, 200, 110, 200), width=5)
+    return img
